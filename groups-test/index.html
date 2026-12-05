@@ -887,7 +887,11 @@
       showLoginChoice(Boolean(sdk));
     }
 
-    menuButton.addEventListener('click', () => setMenu(groupMenu.hidden));
+    menuButton.addEventListener('click', event => {
+      // 圖示會在 setMenu 裡換掉，點擊目標隨之脫離畫面；先擋住冒泡，免得下面的「點外面就關」立刻又關上。
+      event.stopPropagation();
+      setMenu(groupMenu.hidden);
+    });
     document.addEventListener('click', event => {
       if (!groupMenu.hidden && !groupMenu.contains(event.target) && !menuButton.contains(event.target)) setMenu(false);
     });
