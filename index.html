@@ -946,6 +946,32 @@
         sdk = null;
       }
 
+      // 2026-12-07 MAX「我就是要杜絕 把這個連結分享給別人然後用網頁打開」：只准在 LINE App 內開，
+      // 一般瀏覽器（含用 LINE 帳號登入網頁）一律不載名單；管理員預覽（後台登入）照舊。
+      // MAX 12/07 13:59「他只能用群組的按鈕啟動」：LINE 內也只認從群組聊天室開（context.type＝group）
+      const fromGroup = sdk?.isInClient?.() && sdk.getContext?.()?.type === 'group';
+      if (sdk?.isInClient?.() && !fromGroup) {
+        hideDirectory();
+        showNotice('請從協會群組開啟', '通訊錄只能從協會 LINE 群組裡的「開啟通訊錄」按鈕進入');
+        return;
+      }
+      if (!sdk?.isInClient?.()) {
+        const session = storedAdmin();
+        if (session && session.expiresAt > Date.now()) {
+          const sessionId = await digest(session.token);
+          await loadDirectory({
+            key: sessionId ? CACHE_PREFIX + 'admin' : '', sessionId, expiresAt: session.expiresAt,
+            payload: { action: 'admin.directory', token: session.token }
+          }, sdk);
+          return;
+        }
+        try { if (sdk?.isLoggedIn()) sdk.logout(); } catch { /* 登出失敗不影響擋下 */ }
+        try { for (const k of Object.keys(localStorage)) if (k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k); } catch { /* 儲存空間可能不可用 */ }
+        hideDirectory();
+        showNotice('請在 LINE 裡開啟', '通訊錄只能在 LINE App 裡、從協會群組的「開啟通訊錄」按鈕進入，網頁瀏覽器無法查看');
+        app.append(adminLink());
+        return;
+      }
       if (sdk?.isLoggedIn()) {
         const idToken = sdk.getIDToken();
         const userHash = await digest(sdk.getDecodedIDToken?.()?.sub || sdk.getContext?.()?.userId);
