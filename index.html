@@ -88,6 +88,8 @@
     .profile-photo{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:14px;margin:14px 0 4px;background:#e7edf2}
     .member-name.card-company{font-size:17px;line-height:1.35}
     .card-person{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;color:#33475b;font-size:15px}
+    .profile-company-title{font-size:24px!important;line-height:1.3}
+    .profile-person{font-size:17px!important;color:#fff!important;opacity:.92;margin-top:4px}
     .member-no{display:block;font-size:12px;color:#8a97a5;margin-top:2px;letter-spacing:.02em}
     .avatar.large{width:78px;height:78px;font-size:34px;background:#e7edf2;border:5px solid white;box-shadow:0 3px 12px #102a4210}
     .member-name{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:19px;font-weight:750}
@@ -619,9 +621,9 @@
       back.prepend(icon('back'));
       const identity = el('div', 'profile-identity');
       const name = el('div');
-      name.append(el('h1', '', member.name));
-      const titles = [member.title, member.companyTitle].filter(Boolean).join(' · ');
-      if (titles) name.append(el('p', '', titles));
+      // 2026-12-07 MAX「內頁也要改 最上面是公司名稱 大字 代表人 某某某 在他底下」
+      name.append(el('h1', 'profile-company-title', member.company || member.name));
+      if (member.company) name.append(el('p', 'profile-person', [member.companyTitle, member.name].filter(Boolean).join(' ')));
       if (memberNo(member)) name.append(el('p', 'member-no', memberNo(member)));
       identity.append(avatar(member, index, true), name);
       profile.append(back, el('div', 'eyebrow', '會員電子名片'), identity);
@@ -631,7 +633,6 @@
         photo.onerror = () => photo.remove();
         profile.append(photo);
       }
-      if (member.company) profile.append(el('div', 'profile-company', member.company));
       const group = groupByNo(member.groupNo);
       if (group) {
         const line = el('div', 'profile-group');
