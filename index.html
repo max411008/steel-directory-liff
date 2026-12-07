@@ -83,6 +83,10 @@
     .avatar{width:49px;height:49px;flex-shrink:0;display:grid;place-items:center;border-radius:50%;background:#e6edf3;color:#33516b;font-size:23px;font-weight:650;border:1px solid #dce5ec}
     .avatar.sand{background:#f4ebe1;color:#8d653e;border-color:#eadfd1}
     .avatar.sage{background:#e7eeea;color:#526b5e;border-color:#dae5dd}
+    .avatar{position:relative;overflow:hidden}
+    .avatar .avatar-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .profile-photo{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:14px;margin:14px 0 4px;background:#e7edf2}
+    .member-no{display:block;font-size:12px;color:#8a97a5;margin-top:2px;letter-spacing:.02em}
     .avatar.large{width:78px;height:78px;font-size:34px;background:#e7edf2;border:5px solid white;box-shadow:0 3px 12px #102a4210}
     .member-name{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:19px;font-weight:750}
     .member-role{font-size:11px;font-weight:500;background:#f0f3f5;padding:2px 6px;border-radius:4px;color:#667789}
@@ -320,11 +324,27 @@
       return form;
     }
 
+    // 2026-12-07 會員照片（手冊裁圖）＋會員編號（MAX：照片、會員編號都要上去）
+    function photoUrl(member) {
+      return /^[0-9a-f]{24,64}$/.test(member.photo || '') ? API_URL + 'p/' + member.photo : '';
+    }
+
+    function memberNo(member) {
+      return /^\d{5}$/.test(member.id || '') ? '會員編號 ' + member.id : '';
+    }
+
     function avatar(member, index, large = false) {
       const className = large ? 'large' : ['', 'sand', 'sage'][index % 3];
       const initials = Array.from(member.name)[0] || '?';
       const node = el('span', ('avatar ' + className).trim(), initials);
       node.setAttribute('aria-hidden', 'true');
+      const src = photoUrl(member);
+      if (src) {
+        const img = document.createElement('img');
+        img.src = src; img.alt = ''; img.loading = 'lazy'; img.className = 'avatar-photo';
+        img.onerror = () => img.remove();
+        node.append(img);
+      }
       return node;
     }
 
@@ -347,6 +367,7 @@
       identity.append(name);
       const company = [member.company, member.companyTitle].filter(Boolean).join('｜');
       if (company) identity.append(el('span', 'company', company));
+      if (memberNo(member)) identity.append(el('span', 'member-no', memberNo(member)));
       header.append(avatar(member, index), identity, icon('chevron'));
       card.append(header);
       const tags = productTags(member.products);
@@ -597,8 +618,15 @@
       name.append(el('h1', '', member.name));
       const titles = [member.title, member.companyTitle].filter(Boolean).join(' · ');
       if (titles) name.append(el('p', '', titles));
+      if (memberNo(member)) name.append(el('p', 'member-no', memberNo(member)));
       identity.append(avatar(member, index, true), name);
       profile.append(back, el('div', 'eyebrow', '會員電子名片'), identity);
+      if (photoUrl(member)) {
+        const photo = document.createElement('img');
+        photo.src = photoUrl(member); photo.alt = member.name + '的照片'; photo.className = 'profile-photo';
+        photo.onerror = () => photo.remove();
+        profile.append(photo);
+      }
       if (member.company) profile.append(el('div', 'profile-company', member.company));
       const group = groupByNo(member.groupNo);
       if (group) {
