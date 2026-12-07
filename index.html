@@ -952,7 +952,7 @@
       const fromGroup = sdk?.isInClient?.() && sdk.getContext?.()?.type === 'group';
       if (sdk?.isInClient?.() && !fromGroup) {
         hideDirectory();
-        showNotice('您不是用群組的按鈕打開的', '請回到協會 LINE 群組，點「開啟通訊錄」按鈕');
+        showNotice('您不是用群組的按鈕打開的', '僅限手機版 LINE：請回到協會 LINE 群組，點「開啟通訊錄」按鈕');
         return;
       }
       if (!sdk?.isInClient?.()) {
@@ -968,7 +968,7 @@
         try { if (sdk?.isLoggedIn()) sdk.logout(); } catch { /* 登出失敗不影響擋下 */ }
         try { for (const k of Object.keys(localStorage)) if (k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k); } catch { /* 儲存空間可能不可用 */ }
         hideDirectory();
-        showNotice('您不是用群組的按鈕打開的', '請回到協會 LINE 群組，點「開啟通訊錄」按鈕');
+        showNotice('您不是用群組的按鈕打開的', '僅限手機版 LINE：請回到協會 LINE 群組，點「開啟通訊錄」按鈕');
         app.append(adminLink());
         return;
       }
