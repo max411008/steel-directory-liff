@@ -341,7 +341,7 @@
       const src = photoUrl(member);
       if (src) {
         const img = document.createElement('img');
-        img.src = src; img.alt = ''; img.loading = 'lazy'; img.className = 'avatar-photo';
+        img.src = src; img.alt = ''; img.className = 'avatar-photo';
         img.onerror = () => img.remove();
         node.append(img);
       }
