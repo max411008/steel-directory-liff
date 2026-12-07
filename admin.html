@@ -77,6 +77,21 @@
     .admin-member-name{min-height:44px;padding:0;background:transparent;text-align:left;font-weight:750}
     .admin-table small{display:block;color:var(--muted)}
     .admin-actions{display:flex;gap:5px}
+    .group-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+    .group-bar select{min-height:46px;border:1px solid #ccd7df;border-radius:9px;padding:6px 10px;background:white;color:var(--navy);font-size:15px;max-width:100%}
+    .group-bar .btn{white-space:nowrap}
+    .admin-check{width:24px;height:24px;margin:0}
+    .admin-table td.check-cell,.admin-table th.check-cell{width:44px;text-align:center}
+    .group-chip{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:5px;background:#e8f0f7;color:#203e58;font-size:12px}
+    .group-chip.leader{background:#d86b32;color:white;margin-left:4px}
+    .group-manage{margin-top:22px}
+    .group-manage summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700;font-size:17px}
+    .group-manage small{font-weight:400;color:var(--muted);margin-left:8px}
+    .group-row{display:grid;grid-template-columns:1fr;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+    .group-row-head{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+    .group-row-head span{font-weight:400;color:var(--muted);font-size:14px}
+    .group-row input,.group-row select{width:100%;min-height:46px;border:1px solid #ccd7df;border-radius:9px;padding:8px 10px;background:white;color:var(--navy);font-size:15px}
+    .group-row .btn{justify-self:end;white-space:nowrap}
     .admin-actions button{min-width:44px;min-height:44px;padding:5px 7px;border-radius:7px;background:#ecf1f4;color:#36536a;font-size:12px;white-space:nowrap}
     .admin-actions .danger{background:#f9efe9;color:#a34223}
     .admin-badge{display:inline-block;white-space:nowrap;background:#e7f0eb;color:#20634c;border-radius:6px;padding:3px 7px;font-size:12px;font-weight:650}
@@ -143,6 +158,9 @@
     let session = null;
     let expiryTimer;
     let adminMembers = [];
+    let adminGroups = [];
+    let adminGroupFilter = '';
+    const selectedIds = new Set();
     let adminQuery = '';
 
     const paths = {
@@ -155,7 +173,7 @@
       ['會員編號', 'id'], ['姓名', 'name'], ['職稱', 'title'], ['公司', 'company'],
       ['公司職稱', 'companyTitle'], ['產品服務／專長', 'products'], ['分類', 'category'],
       ['手機', 'mobile'], ['市話', 'phone'], ['LINE ID', 'lineId'], ['Email', 'email'],
-      ['地址', 'address'], ['狀態', 'status'], ['排序', 'sort'], ['備註', 'note']
+      ['地址', 'address'], ['組別', 'groupNo'], ['狀態', 'status'], ['排序', 'sort'], ['備註', 'note']
     ];
     const EVENT_FIELDS = [
       ['活動編號', 'id'], ['標題', 'title'], ['類型', 'type'], ['日期時間文字', 'dateTime'],
@@ -207,6 +225,10 @@
         invalid_event_status: '活動狀態須為上架或下架。',
         invalid_capacity: '名額須為零或正整數。',
         dup_mobile: '這個手機已由其他會員使用。',
+        invalid_group: '組別須為第 1～9 組或未分組。',
+        invalid_group_name: '組名最多 20 個字。',
+        leader_not_in_group: '組長必須是這一組的啟用會員。',
+        invalid_ids: '請先勾選要改組的會員。',
         busy: '系統忙碌中，請稍後再試。'
       };
       return messages[reason] || '操作未完成。請稍後再試。';
@@ -238,6 +260,21 @@
       return status;
     }
 
+    // 2026-12-05 分組補進正式版：組別下拉、依組篩選、勾選批次改組、分組管理（照 10/16 展示版）。
+    function groupName(no) {
+      return adminGroups.find(group => String(group.no) === String(no))?.name || '';
+    }
+
+    function groupSelect(selected, firstLabel) {
+      const select = el('select');
+      select.append(new Option(firstLabel, ''));
+      for (const group of adminGroups) {
+        select.append(new Option(group.name + '（' + group.count + ' 人）', String(group.no)));
+      }
+      select.value = String(selected || '');
+      return select;
+    }
+
     function renderAdmin(message = '') {
       const heading = el('div', 'page-title');
       heading.append(el('h1', '', '協會管理後台'));
@@ -265,11 +302,44 @@
       search.value = adminQuery;
       const status = adminStatus();
       adminMessage(status, message);
-      const { wrap, body } = adminTable(['姓名／公司', '狀態', '管理操作'], '會員管理表格');
+      const { wrap, body } = adminTable(['', '姓名／公司', '狀態', '管理操作'], '會員管理表格');
+      const headCheck = wrap.querySelector('th');
+      headCheck.className = 'check-cell';
+      const selectAll = el('input', 'admin-check');
+      selectAll.type = 'checkbox';
+      selectAll.setAttribute('aria-label', '全選目前列出的會員');
+      headCheck.append(selectAll);
+
+      const filterBar = el('div', 'group-bar');
+      const filter = groupSelect(adminGroupFilter, '全部組別（' + adminMembers.length + ' 人）');
+      filter.setAttribute('aria-label', '依組別篩選');
+      filter.addEventListener('change', () => { adminGroupFilter = filter.value; updateResults(); });
+      filterBar.append(filter);
+      const batchBar = el('div', 'group-bar');
+      const target = groupSelect('', '移出分組');
+      target.setAttribute('aria-label', '批次改到哪一組');
+      target.value = '1';
+      const apply = button('btn', '', () => batchRegroup(target.value, apply, status));
+      batchBar.append(target, apply);
+      let visible = [];
+
+      function updateBatch() {
+        apply.textContent = '已選 ' + selectedIds.size + ' 人，批次改組';
+        apply.disabled = !selectedIds.size;
+        selectAll.checked = visible.length > 0 && visible.every(member => selectedIds.has(member.id));
+      }
+
+      selectAll.addEventListener('change', () => {
+        for (const member of visible) {
+          if (!member.id) continue;
+          if (selectAll.checked) selectedIds.add(member.id); else selectedIds.delete(member.id);
+        }
+        updateResults();
+      });
 
       function updateResults() {
         const keyword = adminQuery.trim().toLowerCase();
-        const visible = adminMembers.filter(member =>
+        visible = adminMembers.filter(member => (!adminGroupFilter || member.groupNo === adminGroupFilter) &&
           [member.name, member.company, member.mobile, member.id].some(value => value.toLowerCase().includes(keyword)));
         body.replaceChildren();
         for (const member of visible) {
@@ -288,19 +358,37 @@
           for (const control of [name, edit, toggle]) control.disabled = !member.id;
           identity.append(name);
           if (member.company) identity.append(el('small', '', member.company));
+          if (member.groupNo) {
+            identity.append(el('span', 'group-chip', groupName(member.groupNo) || '第' + member.groupNo + '組'));
+            if (adminGroups.some(group => String(group.no) === member.groupNo && group.leaderId === member.id)) {
+              identity.append(el('span', 'group-chip leader', '組長'));
+            }
+          }
+          const checkCell = el('td', 'check-cell');
+          const check = el('input', 'admin-check');
+          check.type = 'checkbox';
+          check.checked = selectedIds.has(member.id);
+          check.disabled = !member.id;
+          check.setAttribute('aria-label', '選取' + member.name);
+          check.addEventListener('change', () => {
+            if (check.checked) selectedIds.add(member.id); else selectedIds.delete(member.id);
+            updateBatch();
+          });
+          checkCell.append(check);
           badge.append(el('span', 'admin-badge' + (inactive ? ' inactive' : ''), inactive ? '停用' : '啟用'));
           actions.append(edit, toggle);
           actionsCell.append(actions);
-          row.append(identity, badge, actionsCell);
+          row.append(checkCell, identity, badge, actionsCell);
           body.append(row);
         }
         if (!visible.length) {
           const row = el('tr');
-          const cell = el('td', '', keyword ? '找不到符合的會員' : '目前沒有會員資料');
-          cell.colSpan = 3;
+          const cell = el('td', '', keyword || adminGroupFilter ? '找不到符合的會員' : '目前沒有會員資料');
+          cell.colSpan = 4;
           row.append(cell);
           body.append(row);
         }
+        updateBatch();
       }
 
       search.addEventListener('input', () => {
@@ -308,8 +396,69 @@
         updateResults();
       });
       updateResults();
-      section.append(title, toolbar, search, status, wrap);
+      section.append(title, toolbar, search, filterBar, batchBar, status, wrap, groupManagement(status));
       app.replaceChildren(heading, summary, section);
+    }
+
+    async function batchRegroup(groupNo, control, status) {
+      const ids = [...selectedIds].filter(id => adminMembers.some(member => member.id === id));
+      if (!ids.length) return adminMessage(status, adminError('invalid_ids'), true);
+      const label = groupNo ? groupName(groupNo) || '第' + groupNo + '組' : '未分組';
+      if (!window.confirm('將選取的 ' + ids.length + ' 人移到「' + label + '」？')) return;
+      control.disabled = true;
+      try {
+        const data = await adminRequest('admin.batchGroup', { ids, groupNo });
+        if (!data.ok) return adminMessage(status, adminError(data.reason), true);
+        selectedIds.clear();
+        await refreshAfterAdminWrite(control, status, '已將 ' + data.count + ' 人移到「' + label + '」。');
+      } catch {
+        adminMessage(status, adminError(), true);
+      } finally {
+        control.disabled = false;
+      }
+    }
+
+    function groupManagement(status) {
+      const box = el('details', 'card admin-panel group-manage');
+      const summary = el('summary', '', '分組管理');
+      summary.append(el('small', '', adminGroups.length + ' 組・' + adminMembers.filter(member => member.groupNo).length + ' 人已分組'));
+      box.append(summary);
+      for (const group of adminGroups) {
+        const row = el('form', 'group-row');
+        const head = el('div', 'group-row-head', '第' + group.no + '組');
+        head.append(el('span', '', group.count + ' 人' + (group.leaderName ? '・組長 ' + group.leaderName : '')));
+        const name = el('input');
+        name.value = group.name;
+        name.maxLength = 20;
+        name.setAttribute('aria-label', '第' + group.no + '組組名');
+        const leader = el('select');
+        leader.setAttribute('aria-label', '第' + group.no + '組組長');
+        leader.append(new Option('尚未指派組長', ''));
+        for (const member of adminMembers) {
+          if (member.groupNo === String(group.no) && member.status !== '停用' && member.id) {
+            leader.append(new Option(member.name + '（' + member.id + '）', member.id));
+          }
+        }
+        leader.value = group.leaderId || '';
+        const save = el('button', 'btn light', '儲存第' + group.no + '組');
+        save.type = 'submit';
+        row.append(head, name, leader, save);
+        row.addEventListener('submit', async event => {
+          event.preventDefault();
+          save.disabled = true;
+          try {
+            const data = await adminRequest('admin.groups.update', { no: group.no, name: name.value.trim(), leaderId: leader.value });
+            if (!data.ok) return adminMessage(status, adminError(data.reason), true);
+            await refreshAfterAdminWrite(save, status, '已更新第' + group.no + '組。');
+          } catch {
+            adminMessage(status, adminError(), true);
+          } finally {
+            save.disabled = false;
+          }
+        });
+        box.append(row);
+      }
+      return box;
     }
 
     async function downloadMembersCsv(control, status) {
@@ -374,7 +523,8 @@
         if (key === 'id' && !member) continue;
         const required = key === 'name' || key === 'mobile';
         const field = el('label', 'admin-field', label + (required ? '（必填）' : ''));
-        const input = el(key === 'note' ? 'textarea' : key === 'status' ? 'select' : 'input');
+        const input = key === 'groupNo' ? groupSelect(member?.groupNo, '未分組')
+          : el(key === 'note' ? 'textarea' : key === 'status' ? 'select' : 'input');
         if (key === 'status') {
           for (const value of ['啟用', '停用']) input.append(el('option', '', value));
         } else if (key === 'sort') {
@@ -383,7 +533,7 @@
         } else if (key === 'mobile' || key === 'phone') {
           input.type = 'tel';
         }
-        input.value = member?.[key] || (key === 'status' ? '啟用' : '');
+        if (key !== 'groupNo') input.value = member?.[key] || (key === 'status' ? '啟用' : '');
         input.required = required;
         if (key === 'id') input.readOnly = true;
         inputs.set(key, input);
@@ -771,6 +921,9 @@
       }
       saveSession(null);
       adminMembers = [];
+      adminGroups = [];
+      adminGroupFilter = '';
+      selectedIds.clear();
       adminQuery = '';
       renderLogin(message);
     }
@@ -789,11 +942,16 @@
     }
 
     async function loadMembers() {
-      const data = await adminRequest('admin.list');
+      const [data, groupData] = await Promise.all([adminRequest('admin.list'), adminRequest('admin.groups.list')]);
       if (!data.ok) return data;
+      if (!groupData.ok) return groupData;
       adminMembers = data.members.map(member => Object.fromEntries(
         MEMBER_FIELDS.map(([, key]) => [key, String(member[key] ?? '').trim()])
       ));
+      adminGroups = groupData.groups.map(group => ({
+        no: Number(group.no), name: String(group.name ?? '').trim() || '第' + group.no + '組',
+        leaderId: String(group.leaderId ?? ''), leaderName: String(group.leaderName ?? ''), count: Number(group.count) || 0
+      }));
       return data;
     }
 
