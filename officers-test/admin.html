@@ -130,6 +130,8 @@
     .officer-groups-manage{margin-top:0}
     .officer-groups-manage summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700;font-size:17px}
     .officer-groups-manage small{font-weight:400;color:var(--muted);margin-left:8px}
+    .officer-current-field{display:flex;align-items:center;gap:10px;min-height:48px;margin-top:14px;font-size:15px;font-weight:650;cursor:pointer}
+    .officer-current-field input[type=checkbox]{width:22px;height:22px;min-height:0;flex:0 0 auto;margin:0}
   </style>
 </head>
 <body>
@@ -1073,7 +1075,7 @@
         }
 
         // 是否設為現任
-        const isCurrentLabel = el('label', 'admin-field', '');
+        const isCurrentLabel = el('label', 'officer-current-field', '');
         const isCurrentCheck = el('input');
         isCurrentCheck.type = 'checkbox';
         isCurrentCheck.checked = Boolean(selectedTerm?.isCurrent);
