@@ -610,9 +610,19 @@
       updateResults();
     }
 
+    // 欄位裡寫了兩支以上號碼（03-386-1059•385-0269、03-362-9628~9、02-… 03-…）時只撥第一支，
+    // 不把全部數字串成一個號碼（2026-12-09 MAX 回報按「撥市話」跳出 0338610593850269）。
     function telHref(value) {
-      const digits = value.replace(/[^0-9]/g, '');
-      return digits ? 'tel:' + (value.startsWith('+') ? '+' : '') + digits : '';
+      let first = String(value || '').trim().split(/[~～•·、,，\/;；#轉]|[（(](?=\D)/)[0];
+      // 空白隔開的第二支號碼也切掉；前段還湊不滿一支號碼（不到 9 碼、接上去不超過 10 碼，如「0922 714 811」）或國際碼寫法就不切
+      if (!first.startsWith('+')) {
+        const parts = first.split(/\s+(?=[\d（(])/);
+        first = parts[0];
+        const count = text => text.replace(/[^0-9]/g, '').length;
+        for (let i = 1; i < parts.length && count(first) < 9 && count(first + parts[i]) <= 10; i++) first += parts[i];
+      }
+      const digits = first.replace(/[^0-9]/g, '');
+      return digits ? 'tel:' + (first.startsWith('+') ? '+' : '') + digits : '';
     }
 
     function renderMember(member, index, from) {
