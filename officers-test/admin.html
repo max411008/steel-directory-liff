@@ -960,7 +960,7 @@
         termSelect.setAttribute('aria-label', '選擇屆別');
         for (const term of terms) {
           const opt = new Option(
-            '第' + term.termNo + '屆' + (term.yearLabel ? '・' + term.yearLabel : '') + (term.isCurrent ? '（現任）' : ''),
+            (term.title || '第' + term.termNo + '屆') + (term.yearLabel ? '・' + term.yearLabel : '') + (term.isCurrent ? '（現任）' : ''),
             String(term.termNo)
           );
           termSelect.append(opt);

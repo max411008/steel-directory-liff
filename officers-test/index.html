@@ -579,7 +579,7 @@
           }
           const info = el('div');
           info.append(
-            el('div', 'president-term', '第' + p.termNo + '屆' + (p.yearLabel ? '・' + p.yearLabel : '')),
+            el('div', 'president-term', (p.title || '第' + p.termNo + '屆') + (p.yearLabel ? '・' + p.yearLabel : '')),
             el('div', 'president-name', p.name || '—'),
             el('div', 'president-company', p.company)
           );
@@ -807,6 +807,7 @@
             leaderName: String(group.leaderName ?? '').trim(), count: Number(group.count) || 0 })),
         presidents: Array.isArray(data.presidents) ? data.presidents.map(p => ({
           termNo: Number(p.termNo) || 0,
+          title: String(p.title ?? '').trim(),
           yearLabel: String(p.yearLabel ?? '').trim(),
           name: String(p.name ?? '').trim(),
           company: String(p.company ?? '').trim(),
