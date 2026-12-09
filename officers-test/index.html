@@ -199,6 +199,10 @@
     .activity-table col.c-month{width:19%}.activity-table col.c-chief{width:19%}.activity-table col.c-vice{width:23%}.activity-table col.c-money{width:15%}
     .activity-notes{margin:14px 0 0;padding:16px;display:grid;gap:6px;font-size:15px}
     .activity-notes .total{font-weight:750;font-size:17px;margin-top:4px}
+    /* 2026-12-09 個資補強 C：會員名片頁查閱者淡字浮水印（只在名片頁，pointer-events:none 不擋任何按鈕） */
+    .viewer-watermark{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;overflow:hidden;pointer-events:none;user-select:none;-webkit-user-select:none;z-index:25;mix-blend-mode:difference}
+    .viewer-watermark-tiles{position:absolute;left:-60%;top:-40%;width:220%;height:180%;display:flex;flex-wrap:wrap;align-content:flex-start;gap:58px 46px;transform:rotate(-24deg);transform-origin:center}
+    .viewer-watermark-tiles span{font-size:13.5px;line-height:1.4;white-space:nowrap;color:rgb(255 255 255 / .15);font-weight:600;letter-spacing:.04em}
     @media(max-width:359px){
       .site-header{padding-inline:15px}
       .brand-name{font-size:16px}
@@ -364,6 +368,8 @@
     let accessTimer;
     let currentDirectory = '';
     let currentIdToken = '';
+    let viewerName = '';
+    let viewerWatermark = null;
 
     const MEMBER_FIELDS = [
       ['會員編號', 'id'], ['姓名', 'name'], ['職稱', 'title'], ['公司', 'company'],
@@ -974,6 +980,7 @@
       const { view, memberIndex, memberId, from } = state || {};
       const index = memberId ? members.findIndex(member => member.id === memberId) : memberIndex;
       currentView = ['find', 'events', 'more', 'presidents', 'charter', 'activities', 'officers'].includes(view) || (view === 'detail' && members[index]) ? view : 'home';
+      if (currentView !== 'detail') updateWatermark(false);
       if (currentView === 'detail') renderMember(members[index], index, from);
       else if (currentView === 'find') renderFind();
       else if (currentView === 'events') renderEvents();
@@ -983,6 +990,7 @@
       else if (currentView === 'activities') renderActivities();
       else if (currentView === 'officers') renderOfficers();
       else renderHome();
+      updateWatermark(currentView === 'detail');
 
       const tabView = currentView === 'detail' ? from : currentView;
       const activeTab = ['presidents', 'charter', 'activities', 'officers'].includes(tabView) ? 'more' : tabView;
@@ -995,6 +1003,42 @@
       if (focus) {
         app.focus({ preventScroll: true });
         window.scrollTo(0, 0);
+      }
+    }
+
+    // 2026-12-09 個資補強 C：名片頁蓋「查閱者 LINE 名稱＋日期」淡字浮水印，截圖外流看得出是誰截的。
+    // 名稱是使用者自己取的，一律 textContent；離開名片頁就移除。
+    function watermarkText() {
+      const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .format(new Date()).replace(/-/g, '/');
+      return (viewerName ? viewerName + ' 查閱' : '會員專用 請勿外流') + ' ' + date;
+    }
+
+    function updateWatermark(show) {
+      if (!show) {
+        viewerWatermark?.remove();
+        viewerWatermark = null;
+        return;
+      }
+      if (!viewerWatermark) {
+        viewerWatermark = document.createElement('div');
+        viewerWatermark.className = 'viewer-watermark';
+        viewerWatermark.setAttribute('aria-hidden', 'true');
+        viewerWatermark.append(document.createElement('div'));
+        viewerWatermark.firstChild.className = 'viewer-watermark-tiles';
+        document.body.append(viewerWatermark);
+      }
+      const text = watermarkText();
+      const tiles = viewerWatermark.firstChild;
+      if (tiles.dataset.text === text) return;
+      tiles.dataset.text = text;
+      tiles.replaceChildren();
+      // 數量依視窗高度放大，短名稱＋高螢幕也鋪滿。
+      const count = Math.min(400, Math.max(120, Math.ceil(window.innerHeight / 8)));
+      for (let i = 0; i < count; i++) {
+        const span = document.createElement('span');
+        span.textContent = text;
+        tiles.append(span);
       }
     }
 
@@ -1051,7 +1095,8 @@
           phone: String(o?.phone ?? '').trim()
         })) : [],
         officersTerm: data.officersTerm && Number.isFinite(Number(data.officersTerm.termNo))
-          ? { termNo: Number(data.officersTerm.termNo), title: String(data.officersTerm.title ?? '').trim() } : null
+          ? { termNo: Number(data.officersTerm.termNo), title: String(data.officersTerm.title ?? '').trim() } : null,
+        viewerName: String(data.viewer?.name ?? data.viewerName ?? '').trim().slice(0, 80)
       };
     }
 
@@ -1080,6 +1125,7 @@
       presidents = Array.isArray(data.presidents) ? data.presidents : [];
       officers = Array.isArray(data.officers) ? data.officers : [];
       officersTerm = data.officersTerm || null;
+      viewerName = typeof data.viewerName === 'string' ? data.viewerName : '';
       if (!groupByNo(groupFilter)) groupFilter = '';
       renderMenu();
       categories = [...new Set(members.map(member => member.category).filter(Boolean))];
@@ -1103,6 +1149,8 @@
       presidents = [];
       officers = [];
       officersTerm = null;
+      viewerName = '';
+      updateWatermark(false);
       groupFilter = '';
       categories = [];
       category = '';
