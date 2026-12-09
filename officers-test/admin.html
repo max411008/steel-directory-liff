@@ -157,6 +157,7 @@
       <button class="btn" id="memberTab" type="button" aria-current="page">會員</button>
       <button class="btn light" id="eventTab" type="button">活動</button>
       <button class="btn light" id="officerTab" type="button">幹部</button>
+      <button class="btn light" id="viewsTab" type="button">瀏覽紀錄</button>
       <a class="btn light" href="index.html">看前台</a>
     </nav>
     <main id="app" tabindex="-1"></main>
@@ -178,6 +179,7 @@
     const memberTab = document.getElementById('memberTab');
     const eventTab = document.getElementById('eventTab');
     const officerTab = document.getElementById('officerTab');
+    const viewsTab = document.getElementById('viewsTab');
     let session = null;
     let expiryTimer;
     let adminMembers = [];
@@ -678,7 +680,7 @@
     }
 
     function selectAdminTab(active) {
-      for (const tab of [memberTab, eventTab, officerTab]) {
+      for (const tab of [memberTab, eventTab, officerTab, viewsTab]) {
         tab.classList.toggle('light', tab !== active);
         if (tab === active) tab.setAttribute('aria-current', 'page');
         else tab.removeAttribute('aria-current');
@@ -1392,9 +1394,100 @@
         logout.disabled = false;
       }
     });
+    // 2026-12-09 個資補強 B：瀏覽紀錄分頁
+    async function openViews() {
+      selectAdminTab(viewsTab);
+      const heading = el('div', 'page-title');
+      heading.append(el('h1', '', '瀏覽紀錄'));
+      const section = el('section', 'section');
+      const status = adminStatus();
+      const retry = button('btn light', '重新載入', () => openViews());
+      retry.hidden = true;
+      section.append(status, retry);
+      app.replaceChildren(heading, section);
+      adminMessage(status, '正在載入瀏覽紀錄…');
+
+      try {
+        const data = await adminRequest('admin.views.list');
+        if (!section.isConnected) return;
+        if (!data.ok) {
+          adminMessage(status, adminError(data.reason), true);
+          retry.hidden = false;
+          return;
+        }
+        adminMessage(status, '');
+        const views = data.views || [];
+        // 7 天統計：每位查閱者看了幾張（次數多到少，前 20 名）
+        const sevenDaysAgo = Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60;
+        const countMap = new Map();
+        const nameMap = new Map();
+        for (const v of views) {
+          if (v.ts >= sevenDaysAgo) {
+            countMap.set(v.viewer_id, (countMap.get(v.viewer_id) || 0) + 1);
+            if (v.viewer_name) nameMap.set(v.viewer_id, v.viewer_name);
+          }
+        }
+        const topViewers = [...countMap.entries()]
+          .sort((a, b) => b[1] - a[1]).slice(0, 20);
+        if (topViewers.length) {
+          const statsSection = el('section', 'section');
+          const statsTitle = el('div', 'section-heading');
+          statsTitle.append(el('h2', '', '最近 7 天查閱統計'));
+          const { wrap: statsWrap, body: statsBody } = adminTable(['查閱者', '已看幾張'], '最近 7 天查閱統計');
+          for (const [viewerId, count] of topViewers) {
+            const row = el('tr');
+            const nameCell = el('td');
+            const name = nameMap.get(viewerId) || '';
+            nameCell.append(el('strong', '', name || viewerId));
+            if (name) nameCell.append(el('small', '', viewerId));
+            const countCell = el('td');
+            countCell.textContent = count;
+            row.append(nameCell, countCell);
+            statsBody.append(row);
+          }
+          statsSection.append(statsTitle, statsWrap);
+          section.append(statsSection);
+        }
+        // 瀏覽紀錄表格
+        const logsTitle = el('div', 'section-heading');
+        logsTitle.append(el('h2', '', '瀏覽紀錄（最近 ' + views.length + ' 筆）'));
+        const { wrap, body } = adminTable(['時間（台灣）', '查閱者', '看了誰'], '瀏覽紀錄表格');
+        for (const v of views) {
+          const row = el('tr');
+          const tsCell = el('td');
+          const twTime = new Date(v.ts * 1000).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
+          tsCell.textContent = twTime;
+          const viewerCell = el('td');
+          viewerCell.append(el('strong', '', v.viewer_name || v.viewer_id));
+          if (v.viewer_name) viewerCell.append(el('small', '', v.viewer_id));
+          const targetCell = el('td');
+          targetCell.append(el('strong', '', v.target_name || v.target_id));
+          if (v.target_name) targetCell.append(el('small', '', v.target_id));
+          row.append(tsCell, viewerCell, targetCell);
+          body.append(row);
+        }
+        if (!views.length) {
+          const row = el('tr');
+          const cell = el('td');
+          cell.colSpan = 3;
+          cell.textContent = '尚無瀏覽紀錄。';
+          row.append(cell);
+          body.append(row);
+        }
+        const logsSection = el('section', 'section');
+        logsSection.append(logsTitle, wrap);
+        section.append(logsSection);
+      } catch (err) {
+        if (!section.isConnected) return;
+        adminMessage(status, '載入失敗：' + err.message, true);
+        retry.hidden = false;
+      }
+    }
+
     memberTab.addEventListener('click', openAdmin);
     eventTab.addEventListener('click', () => openEvents());
     officerTab.addEventListener('click', () => openOfficers());
+    viewsTab.addEventListener('click', () => openViews());
 
     let stored;
     try { stored = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch { /* 儲存內容無法讀取 */ }
