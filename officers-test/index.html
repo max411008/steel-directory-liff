@@ -33,6 +33,7 @@
     .menu-group{min-height:48px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:white;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:15px;overflow-wrap:anywhere}
     .menu-group small{color:var(--muted);font-size:12px;white-space:nowrap}
     .menu-group.active{background:var(--navy);color:white;border-color:var(--navy)}.menu-group.active small{color:#dbe4ec}
+    .menu-panel h2.menu-section-title{margin-top:14px}
     .group-tag{background:#e8f0f7;color:var(--navy2)}
     .leader-badge{display:inline-flex;align-items:center;min-height:24px;padding:2px 8px;border-radius:5px;background:var(--orange);color:white;font-size:12px;font-weight:700}
     .member-card .member-groups{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -175,6 +176,17 @@
     .president-term{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--orange);margin-bottom:3px}
     .president-name{font-size:19px;font-weight:750}
     .president-company{font-size:13px;color:var(--muted);margin-top:2px}
+    .officers-list{padding:0 20px;display:grid;gap:14px}
+    .officers-subtitle{margin:4px 0 0;color:var(--muted);font-size:14px}
+    .officer-section{padding:14px 16px}
+    .officer-section h2{font-size:15px;margin:0 0 6px;color:var(--orange);letter-spacing:.06em}
+    .officer-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);min-width:0}
+    .officer-section h2+.officer-row{border-top:0}
+    .officer-info{flex:1 1 auto;min-width:0;display:block;background:transparent;padding:0;text-align:left;color:inherit;font:inherit}
+    .officer-info .officer-name{display:block;font-size:17px;font-weight:750;overflow-wrap:anywhere}
+    .officer-info .officer-company,.officer-info .officer-phone{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+    .officer-info .officer-phone{color:var(--navy2)}
+    .officer-call{flex:0 0 auto;min-height:44px;padding:8px 12px;white-space:nowrap}
     .charter-list{padding:0 20px;display:grid;gap:14px}
     .charter-chapter{padding:16px;overflow-wrap:anywhere}
     .charter-chapter h2{font-size:17px;margin:0 0 8px}
@@ -208,8 +220,8 @@
         <span><span class="brand-name">桃園市鋼鐵拓展協會</span><span class="brand-sub">STEEL CONNECTION · 會員服務</span></span>
       </button>
       <span class="preview-label" id="previewLabel" hidden>管理員預覽</span>
-      <button class="menu-trigger" id="menuButton" type="button" aria-label="開啟小組選單" aria-expanded="false" aria-controls="groupMenu" hidden></button>
-      <nav class="menu-panel" id="groupMenu" aria-label="小組" hidden></nav>
+      <button class="menu-trigger" id="menuButton" type="button" aria-label="開啟選單" aria-expanded="false" aria-controls="groupMenu" hidden></button>
+      <nav class="menu-panel" id="groupMenu" aria-label="選單" hidden></nav>
     </header>
     <p class="refresh-status" id="refreshStatus" role="status"></p>
     <main id="app" tabindex="-1" aria-busy="true">
@@ -341,6 +353,8 @@
     let events = [];
     let groups = [];
     let presidents = [];
+    let officers = [];
+    let officersTerm = null;
     let groupFilter = '';
     let categories = [];
     let currentView = 'home';
@@ -501,12 +515,24 @@
     function setMenu(open) {
       groupMenu.hidden = !open;
       menuButton.setAttribute('aria-expanded', String(open));
-      menuButton.setAttribute('aria-label', open ? '關閉小組選單' : '開啟小組選單');
+      menuButton.setAttribute('aria-label', open ? '關閉選單' : '開啟選單');
       menuButton.replaceChildren(icon(open ? 'close' : 'menu'));
     }
 
     function renderMenu() {
-      menuButton.hidden = !groups.length;
+      // 2026-12-09 MAX「不希望漢堡選單只有 看小組組別的功能」：最上面放協會資訊三入口，下面才是小組；沒小組也顯示選單。
+      menuButton.hidden = false;
+      const infoGrid = el('div', 'menu-group-grid');
+      for (const [label, view] of [['章程', 'charter'], ['歷屆會長', 'presidents'], ['幹部聯絡資訊', 'officers']]) {
+        const item = button('menu-group', '', () => {
+          setMenu(false);
+          navigate(view);
+        });
+        item.append(el('span', '', label));
+        infoGrid.append(item);
+      }
+      groupMenu.replaceChildren(el('h2', '', '協會資訊'), infoGrid);
+      if (!groups.length) return;
       const grid = el('div', 'menu-group-grid');
       for (const group of groups) {
         const item = button('menu-group' + (String(group.no) === groupFilter ? ' active' : ''), '', () => {
@@ -516,7 +542,7 @@
         item.append(el('span', '', group.name), el('small', '', group.count + ' 人'));
         grid.append(item);
       }
-      groupMenu.replaceChildren(el('h2', '', '小組'), grid);
+      groupMenu.append(el('h2', 'menu-section-title', '小組'), grid);
     }
 
     function openGroup(no) {
@@ -639,7 +665,9 @@
       charterCard.append(el('h2', '', '協會章程'), button('btn light', '章程', () => navigate('charter')));
       const activityCard = el('section', 'card more-card');
       activityCard.append(el('h2', '', '114年度活動內容'), button('btn light', '活動內容及經費計劃表', () => navigate('activities')));
-      section.append(presidentsCard, charterCard, activityCard);
+      const officersCard = el('section', 'card more-card');
+      officersCard.append(el('h2', '', '幹部聯絡資訊'), button('btn light', '幹部聯絡資訊', () => navigate('officers')));
+      section.append(presidentsCard, officersCard, charterCard, activityCard);
       const card = el('section', 'card more-card');
       card.append(el('h2', '', '桃園市鋼鐵拓展協會'), el('p', 'subtitle', '通訊錄版本 ' + VERSION), adminLink());
       section.append(card);
@@ -676,6 +704,46 @@
       } else {
         list.append(emptyState('歷屆會長名單尚未建立', 'users'));
       }
+      app.replaceChildren(heading, list);
+    }
+
+    // 2026-12-09 MAX「章程 歷屆前會長 幹部聯絡資訊 都放進去漢堡選單」：現任屆理監事暨會務人員，依職位分段。
+    function renderOfficers() {
+      const heading = moreSubHeading('幹部聯絡資訊');
+      if (officersTerm) {
+        heading.append(el('p', 'officers-subtitle', (officersTerm.title || '第 ' + officersTerm.termNo + ' 屆') + '理監事暨會務人員'));
+      }
+      const list = el('div', 'officers-list');
+      let section = null;
+      let sectionRole = null;
+      for (const officer of officers) {
+        if (!section || officer.role !== sectionRole) {
+          section = el('section', 'card officer-section');
+          section.append(el('h2', '', officer.role || '幹部'));
+          sectionRole = officer.role;
+          list.append(section);
+        }
+        const index = officer.memberId ? members.findIndex(member => member.id.trim() === officer.memberId) : -1;
+        const member = index >= 0 ? members[index] : null;
+        const row = el('div', 'officer-row');
+        const info = member ? button('officer-info', '', () => navigate('detail', index)) : el('div', 'officer-info');
+        if (member) info.setAttribute('aria-label', '查看' + officer.name + '的會員名片');
+        info.append(el('span', 'officer-name', officer.name || '—'));
+        if (officer.company) info.append(el('span', 'officer-company', officer.company));
+        const phone = member ? (member.mobile || member.phone) : '';
+        if (phone) info.append(el('span', 'officer-phone', phone));
+        row.append(info);
+        const href = phone ? telHref(phone) : '';
+        if (href) {
+          const call = el('a', 'btn officer-call', '撥號');
+          call.setAttribute('href', href);
+          call.setAttribute('aria-label', '撥給' + officer.name);
+          call.prepend(icon(member.mobile ? 'mobile' : 'phone'));
+          row.append(call);
+        }
+        section.append(row);
+      }
+      if (!officers.length) list.append(emptyState('幹部名單尚未建立', 'users'));
       app.replaceChildren(heading, list);
     }
 
@@ -815,7 +883,7 @@
 
     function renderMember(member, index, from) {
       const profile = el('section', 'member-profile');
-      const back = button('back-link', from === 'home' ? '回首頁' : '回會員列表', () => history.back());
+      const back = button('back-link', from === 'home' ? '回首頁' : from === 'officers' ? '回幹部聯絡資訊' : '回會員列表', () => history.back());
       back.prepend(icon('back'));
       const identity = el('div', 'profile-identity');
       const name = el('div');
@@ -898,7 +966,7 @@
     function renderPage(state, focus = false) {
       const { view, memberIndex, memberId, from } = state || {};
       const index = memberId ? members.findIndex(member => member.id === memberId) : memberIndex;
-      currentView = ['find', 'events', 'more', 'presidents', 'charter', 'activities'].includes(view) || (view === 'detail' && members[index]) ? view : 'home';
+      currentView = ['find', 'events', 'more', 'presidents', 'charter', 'activities', 'officers'].includes(view) || (view === 'detail' && members[index]) ? view : 'home';
       if (currentView === 'detail') renderMember(members[index], index, from);
       else if (currentView === 'find') renderFind();
       else if (currentView === 'events') renderEvents();
@@ -906,9 +974,11 @@
       else if (currentView === 'presidents') renderPresidents();
       else if (currentView === 'charter') renderCharter();
       else if (currentView === 'activities') renderActivities();
+      else if (currentView === 'officers') renderOfficers();
       else renderHome();
 
-      const activeTab = currentView === 'detail' ? from : (['presidents', 'charter', 'activities'].includes(currentView) ? 'more' : currentView);
+      const tabView = currentView === 'detail' ? from : currentView;
+      const activeTab = ['presidents', 'charter', 'activities', 'officers'].includes(tabView) ? 'more' : tabView;
       for (const tab of bottomNav.children) {
         const active = tab.dataset.view === activeTab;
         tab.classList.toggle('active', active);
@@ -957,7 +1027,16 @@
           name: String(p.name ?? '').trim(),
           company: String(p.company ?? '').trim(),
           photo: String(p.photo ?? '').trim()
-        })) : []
+        })) : [],
+        officers: Array.isArray(data.officers) ? data.officers.map(o => ({
+          role: String(o?.role ?? '').trim(),
+          name: String(o?.name ?? '').trim(),
+          company: String(o?.company ?? '').trim(),
+          memberId: String(o?.memberId ?? '').trim(),
+          photo: String(o?.photo ?? '').trim()
+        })) : [],
+        officersTerm: data.officersTerm && Number.isFinite(Number(data.officersTerm.termNo))
+          ? { termNo: Number(data.officersTerm.termNo), title: String(data.officersTerm.title ?? '').trim() } : null
       };
     }
 
@@ -984,6 +1063,8 @@
       events = data.events;
       groups = Array.isArray(data.groups) ? data.groups : [];
       presidents = Array.isArray(data.presidents) ? data.presidents : [];
+      officers = Array.isArray(data.officers) ? data.officers : [];
+      officersTerm = data.officersTerm || null;
       if (!groupByNo(groupFilter)) groupFilter = '';
       renderMenu();
       categories = [...new Set(members.map(member => member.category).filter(Boolean))];
@@ -1005,6 +1086,8 @@
       events = [];
       groups = [];
       presidents = [];
+      officers = [];
+      officersTerm = null;
       groupFilter = '';
       categories = [];
       category = '';
