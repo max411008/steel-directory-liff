@@ -116,6 +116,28 @@
     .admin-nav[hidden]{display:none}
     .admin-nav .btn{min-height:42px;padding:8px 12px;font-size:14px}
     .admin-nav a{margin-left:auto}
+    .officer-term-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+    .officer-term-bar select{min-height:46px;border:1px solid #ccd7df;border-radius:9px;padding:6px 10px;background:white;color:var(--navy);font-size:15px;max-width:100%}
+    .officer-term-bar .btn{white-space:nowrap}
+    .officer-row{display:grid;grid-template-columns:1fr;gap:6px;padding:12px 0;border-top:1px solid var(--line)}
+    .officer-row-head{font-weight:700;font-size:15px;margin-bottom:4px}
+    .officer-row select,.officer-row input{width:100%;min-height:46px;border:1px solid #ccd7df;border-radius:9px;padding:8px 10px;background:white;color:var(--navy);font-size:15px}
+    .officer-row label{font-size:13px;font-weight:650;display:block;margin-top:6px}
+    .officer-row .non-member-fields{display:none}
+    .officer-row .non-member-fields.visible{display:block}
+    .officer-row .member-phone-fields{display:none}
+    .officer-row .member-phone-fields.visible{display:block}
+    .officer-role{border-top:1px solid var(--line);padding-top:10px;margin-top:6px;min-width:0}
+    .officer-role-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .officer-role-head + .officer-row{border-top:0}
+    .officer-person-head{display:flex;justify-content:flex-end}
+    .officer-add,.officer-remove{min-height:40px;padding:6px 14px;font-size:14px;white-space:nowrap}
+    .officer-section-head{font-weight:700;font-size:17px;padding:16px 0 8px;border-top:1px solid var(--line);margin-top:8px}
+    .officer-groups-manage{margin-top:0}
+    .officer-groups-manage summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700;font-size:17px}
+    .officer-groups-manage small{font-weight:400;color:var(--muted);margin-left:8px}
+    .officer-current-field{display:flex;align-items:center;gap:10px;min-height:48px;margin-top:14px;font-size:15px;font-weight:650;cursor:pointer}
+    .officer-current-field input[type=checkbox]{width:22px;height:22px;min-height:0;flex:0 0 auto;margin:0}
   </style>
 </head>
 <body>
@@ -134,6 +156,7 @@
     <nav class="admin-nav" id="adminNav" aria-label="後台分頁" hidden>
       <button class="btn" id="memberTab" type="button" aria-current="page">會員</button>
       <button class="btn light" id="eventTab" type="button">活動</button>
+      <button class="btn light" id="officerTab" type="button">幹部</button>
       <a class="btn light" href="index.html">看前台</a>
     </nav>
     <main id="app" tabindex="-1"></main>
@@ -154,6 +177,7 @@
     const adminNav = document.getElementById('adminNav');
     const memberTab = document.getElementById('memberTab');
     const eventTab = document.getElementById('eventTab');
+    const officerTab = document.getElementById('officerTab');
     let session = null;
     let expiryTimer;
     let adminMembers = [];
@@ -228,6 +252,18 @@
         invalid_group_name: '組名最多 20 個字。',
         leader_not_in_group: '組長必須是這一組的啟用會員。',
         invalid_ids: '請先勾選要改組的會員。',
+        invalid_term: '屆別資料格式錯誤。',
+        invalid_role: '職位資料格式錯誤。',
+        role_not_found: '找不到指定職位。',
+        role_locked: '會長職位名稱不可更改。',
+        dup_role: '職位名稱重複。',
+        invalid_officers: '幹部資料格式錯誤。',
+        invalid_officer: '幹部資料格式錯誤。',
+        member_not_found: '找不到指定會員或會員已停用。',
+        dup_officer: '同一職位不可指派重複人員。',
+        invalid_photo: '照片 ID 格式錯誤。',
+        invalid_phone: '非會員電話要有號碼，只能填數字、空白與 - / ( ) ・ • ，最多 60 字。',
+        term_not_found: '找不到指定屆別。',
         busy: '系統忙碌中，請稍後再試。'
       };
       return messages[reason] || '操作未完成。請稍後再試。';
@@ -642,7 +678,7 @@
     }
 
     function selectAdminTab(active) {
-      for (const tab of [memberTab, eventTab]) {
+      for (const tab of [memberTab, eventTab, officerTab]) {
         tab.classList.toggle('light', tab !== active);
         if (tab === active) tab.setAttribute('aria-current', 'page');
         else tab.removeAttribute('aria-current');
@@ -885,6 +921,295 @@
       }
     }
 
+    // ── 幹部管理 ────────────────────────────────────────────────────────────
+    async function openOfficers(message = '') {
+      selectAdminTab(officerTab);
+      const heading = el('div', 'page-title');
+      heading.append(el('h1', '', '幹部管理'));
+      const section = el('section', 'section');
+      const status = adminStatus();
+      const retry = button('btn light', '重新載入', () => openOfficers());
+      retry.hidden = true;
+      section.append(status, retry);
+      app.replaceChildren(heading, section);
+      adminMessage(status, '正在載入幹部資料…');
+
+      let officerData = null;
+      try {
+        const data = await adminRequest('admin.officers.list');
+        if (!section.isConnected) return;
+        if (!data.ok) {
+          adminMessage(status, adminError(data.reason), true);
+          retry.hidden = false;
+          return;
+        }
+        officerData = data;
+        adminMessage(status, message);
+      } catch {
+        if (!section.isConnected) return;
+        adminMessage(status, adminError(), true);
+        retry.hidden = false;
+        return;
+      }
+
+      // admin.officers.list returns terms, roles, officers (filtered by termNo), groups
+      // For the member dropdown we reuse adminMembers (loaded by loadMembers)；還沒載入就先載，
+      // 否則既有幹部在下拉找不到選項、儲存時會被當成空列刪掉。
+      if (!adminMembers.length) {
+        let loaded = null;
+        try { loaded = await loadMembers(); } catch { /* 下面補選項時改用幹部資料上的姓名 */ }
+        if (!section.isConnected) return;
+        if (!loaded?.ok) adminMessage(status, '會員清單載入失敗，下拉只顯示現有幹部；請重新整理後再改人選。', true);
+      }
+      const { terms, roles } = officerData;
+      const memberList = adminMembers.filter(m => m.status === '啟用');
+      let currentTermNo = officerData.termNo;
+
+      // 原本有人的列（停用會員、或會員清單沒有他）補一個選項，值保留原會員編號，不讓下拉變空。
+      function ensureMemberOption(select, id, name, company, inactive) {
+        if (!id || [...select.options].some(option => option.value === id)) return;
+        const member = adminMembers.find(m => m.id === id);
+        const label = member
+          ? member.name + (member.company ? '・' + member.company : '') + (member.status === '啟用' ? '' : '（已停用）')
+          : (name || id) + (company ? '・' + company : '') + (inactive ? '（已停用）' : '');
+        select.append(new Option(label, id));
+      }
+
+      function renderOfficerForm() {
+        // 清掉舊的表單（保留 status/retry）
+        while (section.children.length > 2) section.removeChild(section.lastChild);
+
+        const termBar = el('div', 'officer-term-bar');
+        const termSelect = el('select');
+        termSelect.setAttribute('aria-label', '選擇屆別');
+        for (const term of terms) {
+          const opt = new Option(
+            (term.title || '第' + term.termNo + '屆') + (term.yearLabel ? '・' + term.yearLabel : '') + (term.isCurrent ? '（現任）' : ''),
+            String(term.termNo)
+          );
+          termSelect.append(opt);
+        }
+        if (!terms.length) termSelect.append(new Option('尚無屆別', ''));
+        termSelect.value = String(currentTermNo ?? '');
+        termSelect.addEventListener('change', async () => {
+          const selectedNo = Number(termSelect.value) || null;
+          termSelect.disabled = true;
+          try {
+            const reloaded = await adminRequest('admin.officers.list', { termNo: selectedNo });
+            if (!reloaded.ok) {
+              // 切屆失敗：下拉還原回目前編輯中的屆，畫面與儲存對象保持一致。
+              adminMessage(status, adminError(reloaded.reason), true);
+              termSelect.value = String(currentTermNo ?? '');
+              return;
+            }
+            officerData.officers = reloaded.officers || [];
+            if (reloaded.groups) officerData.groups = reloaded.groups;
+            currentTermNo = reloaded.termNo;
+            adminMessage(status, '');
+          } catch {
+            adminMessage(status, adminError(), true);
+            termSelect.value = String(currentTermNo ?? '');
+            return;
+          } finally {
+            termSelect.disabled = false;
+          }
+          renderOfficerForm();
+        });
+
+        const newTermBtn = button('btn light', '開新一屆', async () => {
+          const yearLabel = window.prompt('新一屆年份標籤（例：2025）：', String(new Date().getFullYear()));
+          if (yearLabel === null) return;
+          const startDate = window.prompt('起始日期（例：2025-01-01）：', '');
+          if (startDate === null) return;
+          newTermBtn.disabled = true;
+          try {
+            const data = await adminRequest('admin.terms.new', { yearLabel: yearLabel.trim(), startDate: startDate.trim() });
+            if (!data.ok) return adminMessage(status, adminError(data.reason), true);
+            await openOfficers('已開新一屆（第' + data.termNo + '屆）。');
+          } catch {
+            adminMessage(status, adminError(), true);
+          } finally {
+            newTermBtn.disabled = false;
+          }
+        });
+        termBar.append(termSelect, newTermBtn);
+        section.append(termBar);
+
+        const selectedTerm = terms.find(t => t.termNo === currentTermNo);
+        const termOfficers = officerData.officers || []; // list API 已按 termNo 過濾；切屆後讀最新
+
+        // 職位行
+        const form = el('form');
+        // 同一職位可多人（理事 9 位等）：每位一列，職位標題旁「＋加一位」，每列可移除。
+        const officerRows = [];
+        function addOfficerRow(role, roleBox, existing) {
+          const row = el('div', 'officer-row');
+          const rowHead = el('div', 'officer-person-head');
+          const removeBtn = button('btn light officer-remove', '移除', () => {
+            const index = officerRows.indexOf(entry);
+            if (index >= 0) officerRows.splice(index, 1);
+            row.remove();
+            // 職位被移空時保留一列未指派。
+            if (!officerRows.some(item => item.role === role)) addOfficerRow(role, roleBox);
+          });
+          removeBtn.setAttribute('aria-label', '移除這位' + role.name);
+          rowHead.append(removeBtn);
+          row.append(rowHead);
+
+          const memberLabel = el('label');
+          memberLabel.textContent = '會員（選人）';
+          const memberSel = el('select');
+          memberSel.setAttribute('aria-label', role.name + ' 會員');
+          memberSel.append(new Option('—— 未指派 / 非會員手填 ——', ''));
+          for (const m of memberList) {
+            memberSel.append(new Option(m.name + (m.company ? '・' + m.company : ''), m.id));
+          }
+          ensureMemberOption(memberSel, existing?.memberId, existing?.name, existing?.company, existing?.memberActive === false);
+          memberSel.value = existing?.memberId || '';
+
+          const nonMemberFields = el('div', 'non-member-fields' + (existing?.memberId ? '' : ' visible'));
+          const nameLabel = el('label', '', '非會員姓名');
+          const nameInput = el('input');
+          nameInput.value = existing?.memberId ? '' : (existing?.name || '');
+          nameInput.maxLength = 40;
+          nameInput.setAttribute('aria-label', role.name + ' 姓名');
+          nameLabel.append(nameInput);
+          const companyLabel = el('label', '', '非會員公司');
+          const companyInput = el('input');
+          companyInput.value = existing?.memberId ? '' : (existing?.company || '');
+          companyInput.maxLength = 60;
+          companyInput.setAttribute('aria-label', role.name + ' 公司');
+          companyLabel.append(companyInput);
+          // 非會員電話（P7）：帶出原值，沒改就原值送回，不會把電話清掉。
+          const phoneLabel = el('label', '', '非會員電話');
+          const phoneInput = el('input');
+          phoneInput.type = 'tel';
+          phoneInput.value = existing?.memberId ? '' : (existing?.phone || '');
+          phoneInput.maxLength = 60;
+          phoneInput.setAttribute('aria-label', role.name + ' 電話');
+          phoneLabel.append(phoneInput);
+          nonMemberFields.append(nameLabel, companyLabel, phoneLabel);
+          // 幹部聯絡電話（P8）：會員幹部也可設獨立電話，留空＝用會員資料的手機。
+          const memberPhoneFields = el('div', 'member-phone-fields' + (existing?.memberId ? ' visible' : ''));
+          const memberPhoneLabel = el('label', '', '幹部聯絡電話（留空＝用會員資料的手機）');
+          const memberPhoneInput = el('input');
+          memberPhoneInput.type = 'tel';
+          memberPhoneInput.value = existing?.memberId ? (existing?.phone || '') : '';
+          memberPhoneInput.maxLength = 60;
+          memberPhoneInput.setAttribute('aria-label', role.name + ' 幹部聯絡電話');
+          memberPhoneLabel.append(memberPhoneInput);
+          memberPhoneFields.append(memberPhoneLabel);
+          memberLabel.append(memberSel);
+
+          memberSel.addEventListener('change', () => {
+            nonMemberFields.classList.toggle('visible', !memberSel.value);
+            memberPhoneFields.classList.toggle('visible', Boolean(memberSel.value));
+          });
+
+          row.append(memberLabel, nonMemberFields, memberPhoneFields);
+          roleBox.append(row);
+          // 非會員列記住原本的照片鍵與姓名：沒改人就沿用照片，改了姓名才清空。
+          const keptPhotoId = existing && !existing.memberId ? (existing.photo || existing.photoId || '') : '';
+          const entry = { role, memberSel, nameInput, companyInput, phoneInput, memberPhoneInput, keptPhotoId, keptName: nameInput.value.trim() };
+          officerRows.push(entry);
+        }
+        for (const role of roles) {
+          const roleBox = el('div', 'officer-role');
+          const roleHead = el('div', 'officer-row-head officer-role-head');
+          const addBtn = button('btn light officer-add', '＋加一位', () => addOfficerRow(role, roleBox));
+          addBtn.setAttribute('aria-label', role.name + ' 加一位');
+          roleHead.append(el('span', '', role.name), addBtn);
+          roleBox.append(roleHead);
+          const existingRows = termOfficers.filter(o => o.roleId === role.id);
+          if (existingRows.length) existingRows.forEach(existing => addOfficerRow(role, roleBox, existing));
+          else addOfficerRow(role, roleBox);
+          form.append(roleBox);
+        }
+
+        // 組長區塊（現任屆才顯示、沿用 groups.leaderId）
+        const groupList = officerData.groups;
+        if (selectedTerm?.isCurrent && groupList && groupList.length) {
+          const groupsSection = el('details', 'card admin-panel officer-groups-manage');
+          groupsSection.open = false;
+          const groupsSummary = el('summary', '', '組長設定');
+          groupsSummary.append(el('small', '', groupList.length + ' 組'));
+          groupsSection.append(groupsSummary);
+          const groupSelects = [];
+          for (const group of groupList) {
+            const row = el('div', 'officer-row');
+            const head = el('div', 'officer-row-head', group.name || '第' + group.no + '組');
+            const leaderSel = el('select');
+            leaderSel.setAttribute('aria-label', (group.name || '第' + group.no + '組') + ' 組長');
+            leaderSel.append(new Option('尚未指派組長', ''));
+            for (const m of memberList) {
+              leaderSel.append(new Option(m.name + '（' + m.id + '）', m.id));
+            }
+            ensureMemberOption(leaderSel, group.leaderId, group.leaderName, '', false);
+            leaderSel.value = group.leaderId || '';
+            row.append(head, leaderSel);
+            groupsSection.append(row);
+            groupSelects.push({ no: group.no, leaderSel });
+          }
+          form.append(groupsSection);
+          form._groupSelects = groupSelects;
+        }
+
+        // 是否設為現任
+        const isCurrentLabel = el('label', 'officer-current-field', '');
+        const isCurrentCheck = el('input');
+        isCurrentCheck.type = 'checkbox';
+        isCurrentCheck.checked = Boolean(selectedTerm?.isCurrent);
+        isCurrentCheck.setAttribute('aria-label', '設為現任屆');
+        isCurrentLabel.prepend(isCurrentCheck, document.createTextNode(' 設為現任屆'));
+        form.append(isCurrentLabel);
+
+        const saveBtn = el('button', 'btn', '儲存幹部資料');
+        saveBtn.type = 'submit';
+        const formStatus = adminStatus();
+        const toolbar2 = el('div', 'admin-toolbar');
+        toolbar2.append(saveBtn);
+        form.append(formStatus, toolbar2);
+
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          if (saveBtn.disabled) return;
+          saveBtn.disabled = true;
+          adminMessage(formStatus, '正在儲存…');
+          try {
+            // 依畫面順序送出（職位順序 × 該職位內列的順序）；未指派的列不送。
+            const ordered = officerRows.slice().sort((a, b) => roles.indexOf(a.role) - roles.indexOf(b.role));
+            const officersPayload = ordered.map(({ role, memberSel, nameInput, companyInput, phoneInput, memberPhoneInput, keptPhotoId, keptName }) => {
+              if (memberSel.value) return { roleId: role.id, memberId: memberSel.value, phone: memberPhoneInput.value.trim() };
+              const displayName = nameInput.value.trim();
+              if (!displayName) return null;
+              const photoId = keptPhotoId && displayName === keptName ? keptPhotoId : '';
+              return { roleId: role.id, memberId: '', displayName, company: companyInput.value.trim(), photoId, phone: phoneInput.value.trim() };
+            }).filter(Boolean);
+            const groups = form._groupSelects
+              ? form._groupSelects.map(({ no, leaderSel }) => ({ no, leaderId: leaderSel.value }))
+              : undefined;
+            const data = await adminRequest('admin.officers.save', {
+              termNo: currentTermNo,
+              officers: officersPayload,
+              isCurrent: isCurrentCheck.checked || undefined,
+              ...(groups ? { groups } : {})
+            });
+            if (!data.ok) return adminMessage(formStatus, adminError(data.reason), true);
+            await openOfficers('已儲存第' + (data.termNo ?? currentTermNo) + '屆幹部。');
+          } catch {
+            adminMessage(formStatus, adminError(), true);
+          } finally {
+            saveBtn.disabled = false;
+          }
+        });
+
+        section.append(form);
+      }
+
+      renderOfficerForm();
+    }
+    // ────────────────────────────────────────────────────────────────────────
+
     async function postAdmin(action, fields) {
       // text/plain 保持跨站簡單請求，帳密及 token 都留在 POST 內容。
       const response = await fetch(API_URL, {
@@ -1069,6 +1394,7 @@
     });
     memberTab.addEventListener('click', openAdmin);
     eventTab.addEventListener('click', () => openEvents());
+    officerTab.addEventListener('click', () => openOfficers());
 
     let stored;
     try { stored = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch { /* 儲存內容無法讀取 */ }

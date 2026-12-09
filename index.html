@@ -33,6 +33,7 @@
     .menu-group{min-height:48px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:white;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:15px;overflow-wrap:anywhere}
     .menu-group small{color:var(--muted);font-size:12px;white-space:nowrap}
     .menu-group.active{background:var(--navy);color:white;border-color:var(--navy)}.menu-group.active small{color:#dbe4ec}
+    .menu-panel h2.menu-section-title{margin-top:14px}
     .group-tag{background:#e8f0f7;color:var(--navy2)}
     .leader-badge{display:inline-flex;align-items:center;min-height:24px;padding:2px 8px;border-radius:5px;background:var(--orange);color:white;font-size:12px;font-weight:700}
     .member-card .member-groups{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -168,6 +169,36 @@
       .shell{margin:28px auto;min-height:calc(100dvh - 56px);border-radius:20px;box-shadow:0 20px 75px #142b4322;overflow:clip;border:1px solid #d4dde4}
       .bottom-nav{box-shadow:0 -4px 18px #142b4308}
     }
+    .officer-badge{display:inline-flex;align-items:center;min-height:22px;padding:2px 7px;border-radius:5px;background:var(--navy);color:white;font-size:11px;font-weight:700;margin-right:4px}
+    .member-officers{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+    .presidents-list{padding:0 20px;display:grid;gap:14px}
+    .president-card{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;padding:16px}
+    .president-term{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--orange);margin-bottom:3px}
+    .president-name{font-size:19px;font-weight:750}
+    .president-company{font-size:13px;color:var(--muted);margin-top:2px}
+    .officers-list{padding:0 20px;display:grid;gap:14px}
+    .officers-subtitle{margin:4px 0 0;color:var(--muted);font-size:14px}
+    .officer-section{padding:14px 16px}
+    .officer-section h2{font-size:15px;margin:0 0 6px;color:var(--orange);letter-spacing:.06em}
+    .officer-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);min-width:0}
+    .officer-section h2+.officer-row{border-top:0}
+    .officer-info{flex:1 1 auto;min-width:0;display:block;background:transparent;padding:0;text-align:left;color:inherit;font:inherit}
+    .officer-info .officer-name{display:block;font-size:17px;font-weight:750;overflow-wrap:anywhere}
+    .officer-info .officer-company,.officer-info .officer-phone{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+    .officer-info .officer-phone{color:var(--navy2)}
+    .officer-call{flex:0 0 auto;min-height:44px;padding:8px 12px;white-space:nowrap}
+    .charter-list{padding:0 20px;display:grid;gap:14px}
+    .charter-chapter{padding:16px;overflow-wrap:anywhere}
+    .charter-chapter h2{font-size:17px;margin:0 0 8px}
+    .charter-article{margin-top:10px;font-size:15px;line-height:1.65;white-space:pre-line}
+    .charter-article strong{display:block;color:var(--orange);font-size:13px;letter-spacing:.06em}
+    .activity-wrap{padding:0 20px}
+    .activity-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+    .activity-table th,.activity-table td{padding:8px 5px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;overflow-wrap:anywhere;line-height:1.4;white-space:pre-line}
+    .activity-table th{background:var(--navy);color:white;font-size:13px}
+    .activity-table col.c-month{width:19%}.activity-table col.c-chief{width:19%}.activity-table col.c-vice{width:23%}.activity-table col.c-money{width:15%}
+    .activity-notes{margin:14px 0 0;padding:16px;display:grid;gap:6px;font-size:15px}
+    .activity-notes .total{font-weight:750;font-size:17px;margin-top:4px}
     @media(max-width:359px){
       .site-header{padding-inline:15px}
       .brand-name{font-size:16px}
@@ -189,8 +220,8 @@
         <span><span class="brand-name">桃園市鋼鐵拓展協會</span><span class="brand-sub">STEEL CONNECTION · 會員服務</span></span>
       </button>
       <span class="preview-label" id="previewLabel" hidden>管理員預覽</span>
-      <button class="menu-trigger" id="menuButton" type="button" aria-label="開啟小組選單" aria-expanded="false" aria-controls="groupMenu" hidden></button>
-      <nav class="menu-panel" id="groupMenu" aria-label="小組" hidden></nav>
+      <button class="menu-trigger" id="menuButton" type="button" aria-label="開啟選單" aria-expanded="false" aria-controls="groupMenu" hidden></button>
+      <nav class="menu-panel" id="groupMenu" aria-label="選單" hidden></nav>
     </header>
     <p class="refresh-status" id="refreshStatus" role="status"></p>
     <main id="app" tabindex="-1" aria-busy="true">
@@ -235,6 +266,78 @@
       more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     };
 
+    // 第 26 屆手冊（handbook26_1207/img p01_R、p02_L、p02_R）逐條對原圖打字；括號〔〕／[] 照手冊原印。
+    const CHARTER = {
+      title: '桃園市鋼鐵業拓展協會章程',
+      chapters: [
+        { title: '第一章 總則', articles: [
+          [1, '本會名稱為「桃園市鋼鐵業拓展協會」〔以下簡稱本會〕。'],
+          [2, '本會為依法設立，非以營業為目的之社會團體，以鋼鐵工業技術材料研發交流為宗旨。'],
+          [3, '本會以桃園市行政區域為組織區域。'],
+          [4, '本會會址設於主管機關所在地區，並得報經主管機關核准設立鄉.鎮.市分支機構。'],
+          [5, '本會之任務如下：\n1、鋼鐵工業技術發展研究。\n2、鋼鐵工業新進技術交流。\n3、鋼鐵材料製造發展研究。\n4、鋼鐵材料規格標準制訂。\n5、鋼鐵工業同業團結互助。']
+        ] },
+        { title: '第二章 會員', articles: [
+          [6, '本會會員分下列二種：\n一、基本會員：\n1.凡在本會組織區域內贊同本會宗旨者。\n2.公司、工廠必須設籍在桃園市境內。\n3.必須是鋼鐵五金相關之行業項目。\n4.必須在理監事會見習三次，由理監事會審核通過。\n5.必須繳清年費及會費者。\n6.必須由兩家以上會員推薦。\n二、榮譽會員：對本會有特殊貢獻者，經由理事會通過，得為榮譽會員。'],
+          [7, '會員〔會員代表〕有違反法令、章程或不遵守會員大會決議時，得經理事會決議，予以警告或停權處分，其危害團體情節重大者，得經會員大會決議予以除名。'],
+          [8, '會員有下列情形之一者，為出〔退〕會：\n一、喪失會員資格者。\n二、經會員大會決議除名者。'],
+          [9, '會員得以書面敘明理由向本會聲明退會，但應於三個月前提出預告並於會計年度結束時生效。'],
+          [10, '會員、會員代表有表決權、選舉權、被選舉權與罷免權。每一會員（會員代表）為一權。'],
+          [11, '會員有遵守本會章程、決議、及繳納會費之義務。']
+        ] },
+        { title: '第三章 組織及職員', articles: [
+          [12, '本會以會員大會為最高權力機構，會員大會閉會期間由理事會代行職權；監事會為監察機構。\n會員人數超過三百人以上時得分區比例選出會員代表，再召開會員代表大會，行使會員大會職權。會員代表名額以各鄉、鎮、市區會員名額三分之一為限，會員代表之任期與理、監事任期相同，唯會員代表之選任應於會員代表大會前一月完成。'],
+          [13, '會員大會之職權如下：\n1.訂定與變更章程。\n2.選舉或罷免理事、監事。\n3.議決入會費、常年會費、事業費及會員捐款之數額及方式。\n4.議決年度工作計劃、報告及預算、決算。\n5.議決會員〔會員代表〕之除名處分。\n6.議決財產之處分。\n7.議決團體之解散。\n8.議決與會員權利義務有關之其他重大事項。'],
+          [14, '本會置理事九人、監事三人，由會員[會員代表]選舉之，分別成立理事會、監事會。\n選舉時前項理事、監事時，同時選出候補理事三人，候補監事一人，遇理事、監事出缺，分別依序遞補之。'],
+          [15, '理事會之職權如下：\n1.議決會員大會之召開事項。\n2.審定會員〔會員代表〕之資格。\n3.選舉或罷免常務理事、理事長。\n4.議決理事、常務理事或理事長之辭職。\n5.聘免工作人員。\n6.擬定年度工作計劃、報告及預算、決算。\n7.其他應執行事項。'],
+          [16, '1.理事會置常務理事三人，由理事互選之，並由理事就常務理事中選舉一人為理事長。\n2.理事長對內綜理督導會務，對外代表本會，並擔任會員大會、理事會主席。\n3.理事長因事不能執行職務時，應指定常務理事一人代理之。\n4.理事長出缺時，應於一個月內補選之。\n5.理事長資格必須具有本會常務理監事或總幹事經歷者。\n6.本會增設副會長一名，由理監事會推薦，由會員大會通過任命之，副會長為下屆當然理事長。'],
+          [17, '監事會之職權如下：\n1.監察理事會工作之執行。\n2.審核年度決算。\n3.選舉或罷免常務監事。\n4.議決監事或常務監事之辭職。\n5.其他應監察事項。'],
+          [18, '監事會置常務監事一人，由監事互選之，監察日常會務，並擔任監事會主席。\n常務監事因事不能執行職務時，應指定監事一人代理之。不能指示時，由監事互推一人代理之。\n常務監事出缺時，應於一個月內補選之。'],
+          [19, '理事、監事均為無給職，任期一年，理事連選得連任五人；四人為新任，監事連選得連任二人；新任一人。理事長及常務監事得競選連任一次。\n理事、監事之任期自召開本屆第一次理事會之日起計算。'],
+          [20, '理事、監事有下列情事之一者，應即解任：\n1.喪失會員〔會員代表〕資格者。\n2.因故辭職經理事會或監事會決議通過者。\n3.被罷免或撤免者。\n4.受停權處分期間逾任期二分之一者。'],
+          [21, '本會置無給職總幹事一人，承理事長之命處理本會事務，其他工作人員若干人，理事長提名經理事會通過後聘免之，並報請主管機關備查，但總幹事之解聘應先報主管機關核備。\n前項工作人員不得由選任之職員擔任。'],
+          [22, '本會得設各種委員會、小組或其他內部作業組織，其組織簡則由理事會擬訂，報經主管機關核備後施行，變更時亦同。'],
+          [23, '本會得由理事會聘請名譽理事長一人，顧問若干人，其聘期與理事、監事之任期同。']
+        ] },
+        { title: '第四章 會議', articles: [
+          [24, '會員大會分定期會議與臨時會議二種，由理事長召集，召集時除緊急事故之臨時會議外應於十五日前以書面通知之。\n定期會議每年召開一次；臨時會議於理會認為必要，或經會員[會員代表]五分之一以上之請求，或監事會函請召集時召開之。'],
+          [25, '會員[會員代表]不能親自出席會員大會時，得以書面委託其他會員[會員代表]代理，每一會員〔會員代表〕以代理一人為限。'],
+          [26, '會員之決議，以會員〔會員代表〕過半數之出席，出席人數較多數之同意行之。但下列事項之決議以出席人數三分之二以上同意行之。\n1.章程之訂定與變更。\n2.會員[會員代表]之除名。\n3.理事、監事之罷免。\n4.財產之處分。\n5.團體之解散。\n6.其他與會員權利義務有關之其他重大事項。'],
+          [27, '理事會每一個月召開一次，監事會每三個月召開一次，必要時得召開聯席會議或臨時會議。\n前項會議召集時除臨時會議外，應於七日前以書面通知，會議之決議，各以理事、監事過半數之出席，出席人數較多數之同意行之。'],
+          [28, '理事、監事應出席理事、監事會議，理事會、監事會不得委託出席；理事、監事連續二次無故缺席理事會、監事會者，視同辭職。']
+        ] },
+        { title: '第五章 經費及會計', articles: [
+          [29, '本會經費來源如下：\n1.入會費新台幣壹萬貳仟元，於會員入會時繳納。（會員退會時不得退還）\n2.常年會費：新台幣壹萬貳仟元，於每一年度新舊任理事長交接前繳納。\n3.事業費。\n4.會員捐款。\n5.委託收益。\n6.基金及其他孳息。\n7.其他收入。'],
+          [30, '本會會計年度以國曆年為準，自每年一月一日起至十二月三十一日止。'],
+          [31, '本會每年於年度開始前二個月由理事會編造年度工作計劃、收支預算表，提會員大會通過[大會因故未能如期召開者，先提理監事聯席會議通過]，於年度開始前報主管機關核備。於年度終了前二個月內由理事會編列年度工作報告、收支結算表、現金出納表、資產負債表、財產目錄及基金收支表，送監事會審核後，造具審核意見書送還理事會，提會員大會通過，於二月底前報主管機關核備。[大會未能如期召開者，先報主管機關。]'],
+          [32, '本會於解散後，剩餘財產歸屬所在地之地方自治團體或主管機關指定之機關團體所有。']
+        ] },
+        { title: '第六章 附則', articles: [
+          [33, '本章程未規定事項，悉依有關法令規定辦理。'],
+          [34, '本章程經會員[會員代表]大會通過，報經主管機關核備後施行，變更時亦同。'],
+          [35, '訂定及變更本章程之會員[會員代表]大會年月日、屆次及主管機關核備之年月日、文號如下：\n民國八十九年三月五日第一屆第一次會員〔會員代表〕大會通過。\n桃園市政府民國八十八年十二月十七日桃府社合字第二七一〇四三號函准予備查。']
+        ] }
+      ]
+    };
+
+    // 第 26 屆手冊頁碼 09（handbook26_1207/img/p03_L.png 上半）逐格對原圖。
+    const ACTIVITY_PLAN = {
+      title: '114年度活動內容及經費計劃表',
+      rows: [
+        ['113年\n12月', '陳奕先', '鄭惠雯\n全體理監事', '會長交接', '18萬'],
+        ['114年\n2月', '陳靜宜', '周世程\n何先富', '新春團拜', '16萬'],
+        ['4月', '李書瑋', '黃楷驊\n黃正喬', '一日遊', '12萬'],
+        ['5月30日', '梁俊鴻', '潘慶雄', '捐血活動', '5萬'],
+        ['6月份', '盧道明', '呂理煌', '資訊交流聯誼', '11萬'],
+        ['9月份', '陳秉華', '鄭志輝\n彭木琪', '國內二日遊', '22萬'],
+        ['10月份', '陳奕先', '鄭惠雯\n全體理監事', '選舉、會員大會', '11萬'],
+        ['11月份', '呂明益', '陳奕先', '新舊任理監事聯誼', '3.5萬'],
+        ['未定', '胡仲軒', '潘慶雄', '國外旅遊', '4萬']
+      ],
+      extras: ['行政費 6萬', '夫人聯誼 8萬', '婚.喪.匾 4萬', '預備金 19萬元'],
+      total: '合計：NT$139.5萬元'
+    };
+
     const app = document.getElementById('app');
     const brandHome = document.getElementById('brandHome');
     const bottomNav = document.getElementById('bottomNav');
@@ -249,6 +352,9 @@
     let members = [];
     let events = [];
     let groups = [];
+    let presidents = [];
+    let officers = [];
+    let officersTerm = null;
     let groupFilter = '';
     let categories = [];
     let currentView = 'home';
@@ -379,7 +485,17 @@
       if (tags.childElementCount) card.append(tags);
       const groupTags = memberGroupTags(member);
       if (groupTags) card.append(groupTags);
+      const officerTags = memberOfficerTags(member);
+      if (officerTags) card.append(officerTags);
       return card;
+    }
+
+    function memberOfficerTags(member) {
+      const roles = member.officerRoles;
+      if (!Array.isArray(roles) || !roles.length) return null;
+      const box = el('span', 'member-officers');
+      for (const role of roles) box.append(el('span', 'officer-badge', role));
+      return box;
     }
 
     // 2026-12-05 分組補進正式版（照 10/16 展示版）：卡片組別小標籤＋組長徽章；首頁不放組員卡（MAX 10/16 21:23 要拿掉）。
@@ -399,12 +515,24 @@
     function setMenu(open) {
       groupMenu.hidden = !open;
       menuButton.setAttribute('aria-expanded', String(open));
-      menuButton.setAttribute('aria-label', open ? '關閉小組選單' : '開啟小組選單');
+      menuButton.setAttribute('aria-label', open ? '關閉選單' : '開啟選單');
       menuButton.replaceChildren(icon(open ? 'close' : 'menu'));
     }
 
     function renderMenu() {
-      menuButton.hidden = !groups.length;
+      // 2026-12-09 MAX「不希望漢堡選單只有 看小組組別的功能」：最上面放協會資訊三入口，下面才是小組；沒小組也顯示選單。
+      menuButton.hidden = false;
+      const infoGrid = el('div', 'menu-group-grid');
+      for (const [label, view] of [['章程', 'charter'], ['歷屆會長', 'presidents'], ['幹部聯絡資訊', 'officers']]) {
+        const item = button('menu-group', '', () => {
+          setMenu(false);
+          navigate(view);
+        });
+        item.append(el('span', '', label));
+        infoGrid.append(item);
+      }
+      groupMenu.replaceChildren(el('h2', '', '協會資訊'), infoGrid);
+      if (!groups.length) return;
       const grid = el('div', 'menu-group-grid');
       for (const group of groups) {
         const item = button('menu-group' + (String(group.no) === groupFilter ? ' active' : ''), '', () => {
@@ -414,7 +542,7 @@
         item.append(el('span', '', group.name), el('small', '', group.count + ' 人'));
         grid.append(item);
       }
-      groupMenu.replaceChildren(el('h2', '', '小組'), grid);
+      groupMenu.append(el('h2', 'menu-section-title', '小組'), grid);
     }
 
     function openGroup(no) {
@@ -530,10 +658,139 @@
       const heading = el('div', 'page-title');
       heading.append(el('h1', '', '更多'));
       const section = el('div', 'events-list');
+      const presidentsCard = el('section', 'card more-card');
+      const presidentsBtn = button('btn light', '歷屆會長', () => navigate('presidents'));
+      presidentsCard.append(el('h2', '', '歷屆會長'), presidentsBtn);
+      const charterCard = el('section', 'card more-card');
+      charterCard.append(el('h2', '', '協會章程'), button('btn light', '章程', () => navigate('charter')));
+      const activityCard = el('section', 'card more-card');
+      activityCard.append(el('h2', '', '114年度活動內容'), button('btn light', '活動內容及經費計劃表', () => navigate('activities')));
+      const officersCard = el('section', 'card more-card');
+      officersCard.append(el('h2', '', '幹部聯絡資訊'), button('btn light', '幹部聯絡資訊', () => navigate('officers')));
+      section.append(presidentsCard, officersCard, charterCard, activityCard);
       const card = el('section', 'card more-card');
       card.append(el('h2', '', '桃園市鋼鐵拓展協會'), el('p', 'subtitle', '通訊錄版本 ' + VERSION), adminLink());
       section.append(card);
       app.replaceChildren(heading, section);
+    }
+
+    function renderPresidents() {
+      const heading = el('div', 'page-title');
+      const back = button('back-link', '回更多', () => navigate('more'));
+      back.prepend(icon('back'));
+      heading.append(back, el('h1', '', '歷屆會長'));
+      const list = el('div', 'presidents-list');
+      if (presidents.length) {
+        for (const p of presidents) {
+          const card = el('article', 'card president-card');
+          const photoSrc = /^[0-9a-f]{24,64}$/.test(p.photo) ? API_URL + 'p/' + p.photo : '';
+          const av = el('span', 'avatar', (Array.from(p.name)[0] || '？'));
+          av.setAttribute('aria-hidden', 'true');
+          if (photoSrc) {
+            const img = document.createElement('img');
+            img.src = photoSrc; img.alt = ''; img.className = 'avatar-photo';
+            img.onerror = () => img.remove();
+            av.append(img);
+          }
+          const info = el('div');
+          info.append(
+            el('div', 'president-term', (p.title || '第' + p.termNo + '屆') + (p.yearLabel ? '・' + p.yearLabel : '')),
+            el('div', 'president-name', p.name || '—'),
+            el('div', 'president-company', p.company)
+          );
+          card.append(av, info);
+          list.append(card);
+        }
+      } else {
+        list.append(emptyState('歷屆會長名單尚未建立', 'users'));
+      }
+      app.replaceChildren(heading, list);
+    }
+
+    // 2026-12-09 MAX「章程 歷屆前會長 幹部聯絡資訊 都放進去漢堡選單」：現任屆理監事暨會務人員，依職位分段。
+    function renderOfficers() {
+      const heading = moreSubHeading('幹部聯絡資訊');
+      if (officersTerm) {
+        heading.append(el('p', 'officers-subtitle', (officersTerm.title || '第 ' + officersTerm.termNo + ' 屆') + '理監事暨會務人員'));
+      }
+      const list = el('div', 'officers-list');
+      let section = null;
+      let sectionRole = null;
+      for (const officer of officers) {
+        if (!section || officer.role !== sectionRole) {
+          section = el('section', 'card officer-section');
+          section.append(el('h2', '', officer.role || '幹部'));
+          sectionRole = officer.role;
+          list.append(section);
+        }
+        const index = officer.memberId ? members.findIndex(member => member.id.trim() === officer.memberId) : -1;
+        const member = index >= 0 ? members[index] : null;
+        const row = el('div', 'officer-row');
+        const info = member ? button('officer-info', '', () => navigate('detail', index)) : el('div', 'officer-info');
+        if (member) info.setAttribute('aria-label', '查看' + officer.name + '的會員名片');
+        info.append(el('span', 'officer-name', officer.name || '—'));
+        if (officer.company) info.append(el('span', 'officer-company', officer.company));
+        const phone = officer.phone || (member ? (member.mobile || member.phone) : '');
+        if (phone) info.append(el('span', 'officer-phone', phone));
+        row.append(info);
+        const href = phone ? telHref(phone) : '';
+        if (href) {
+          const call = el('a', 'btn officer-call', '撥號');
+          call.setAttribute('href', href);
+          call.setAttribute('aria-label', '撥給' + officer.name);
+          call.prepend(icon(!member || member.mobile ? 'mobile' : 'phone'));
+          row.append(call);
+        }
+        section.append(row);
+      }
+      if (!officers.length) list.append(emptyState('幹部名單尚未建立', 'users'));
+      app.replaceChildren(heading, list);
+    }
+
+    function moreSubHeading(title) {
+      const heading = el('div', 'page-title');
+      const back = button('back-link', '回更多', () => navigate('more'));
+      back.prepend(icon('back'));
+      heading.append(back, el('h1', '', title));
+      return heading;
+    }
+
+    function renderCharter() {
+      const list = el('div', 'charter-list');
+      for (const chapter of CHARTER.chapters) {
+        const card = el('section', 'card charter-chapter');
+        card.append(el('h2', '', chapter.title));
+        for (const [no, text] of chapter.articles) {
+          const article = el('p', 'charter-article');
+          article.append(el('strong', '', '第' + String(no).padStart(2, '0') + '條'), document.createTextNode(text));
+          card.append(article);
+        }
+        list.append(card);
+      }
+      app.replaceChildren(moreSubHeading(CHARTER.title), list);
+    }
+
+    function renderActivities() {
+      const wrap = el('div', 'activity-wrap');
+      const table = el('table', 'activity-table');
+      const cols = el('colgroup');
+      for (const name of ['c-month', 'c-chief', 'c-vice', 'c-content', 'c-money']) cols.append(el('col', name));
+      const headRow = el('tr');
+      for (const label of ['月份', '主委', '副主委', '活動內容', '經費']) headRow.append(el('th', '', label));
+      const thead = el('thead');
+      thead.append(headRow);
+      const tbody = el('tbody');
+      for (const cells of ACTIVITY_PLAN.rows) {
+        const tr = el('tr');
+        for (const cell of cells) tr.append(el('td', '', cell));
+        tbody.append(tr);
+      }
+      table.append(cols, thead, tbody);
+      const notes = el('section', 'card activity-notes');
+      for (const item of ACTIVITY_PLAN.extras) notes.append(el('div', '', '◇' + item));
+      notes.append(el('div', 'total', '◇' + ACTIVITY_PLAN.total));
+      wrap.append(table, notes);
+      app.replaceChildren(moreSubHeading(ACTIVITY_PLAN.title), wrap);
     }
 
     function renderFind() {
@@ -626,7 +883,7 @@
 
     function renderMember(member, index, from) {
       const profile = el('section', 'member-profile');
-      const back = button('back-link', from === 'home' ? '回首頁' : '回會員列表', () => history.back());
+      const back = button('back-link', from === 'home' ? '回首頁' : from === 'officers' ? '回幹部聯絡資訊' : '回會員列表', () => history.back());
       back.prepend(icon('back'));
       const identity = el('div', 'profile-identity');
       const name = el('div');
@@ -650,6 +907,8 @@
         else if (group.leaderName) line.append(el('span', 'leader-line', '組長：' + group.leaderName));
         profile.append(line);
       }
+      const officerProfileTags = memberOfficerTags(member);
+      if (officerProfileTags) profile.append(officerProfileTags);
       const tags = productTags(member.products);
       if (member.category) tags.append(el('span', 'tag', member.category));
       if (tags.childElementCount) profile.append(tags);
@@ -707,14 +966,19 @@
     function renderPage(state, focus = false) {
       const { view, memberIndex, memberId, from } = state || {};
       const index = memberId ? members.findIndex(member => member.id === memberId) : memberIndex;
-      currentView = ['find', 'events', 'more'].includes(view) || (view === 'detail' && members[index]) ? view : 'home';
+      currentView = ['find', 'events', 'more', 'presidents', 'charter', 'activities', 'officers'].includes(view) || (view === 'detail' && members[index]) ? view : 'home';
       if (currentView === 'detail') renderMember(members[index], index, from);
       else if (currentView === 'find') renderFind();
       else if (currentView === 'events') renderEvents();
       else if (currentView === 'more') renderMore();
+      else if (currentView === 'presidents') renderPresidents();
+      else if (currentView === 'charter') renderCharter();
+      else if (currentView === 'activities') renderActivities();
+      else if (currentView === 'officers') renderOfficers();
       else renderHome();
 
-      const activeTab = currentView === 'detail' ? from : currentView;
+      const tabView = currentView === 'detail' ? from : currentView;
+      const activeTab = ['presidents', 'charter', 'activities', 'officers'].includes(tabView) ? 'more' : tabView;
       for (const tab of bottomNav.children) {
         const active = tab.dataset.view === activeTab;
         tab.classList.toggle('active', active);
@@ -746,12 +1010,33 @@
       ));
       return {
         members: (list => normalize(list, MEMBER_FIELDS.map(([, field]) => field))
-          .map((member, index) => ({ ...member, isLeader: list[index].isLeader === true })))(
+          .map((member, index) => ({
+            ...member,
+            isLeader: list[index].isLeader === true,
+            officerRoles: Array.isArray(list[index].officerRoles) ? list[index].officerRoles.map(String) : []
+          })))(
           data.members.filter(member => member && member.status !== '停用')),
         events: normalize(Array.isArray(data.events) ? data.events : [], EVENT_FIELDS),
         groups: (Array.isArray(data.groups) ? data.groups : []).filter(group => /^[1-9]$/.test(String(group?.no)))
           .map(group => ({ no: String(group.no), name: String(group.name ?? '').trim() || '第' + group.no + '組',
-            leaderName: String(group.leaderName ?? '').trim(), count: Number(group.count) || 0 }))
+            leaderName: String(group.leaderName ?? '').trim(), count: Number(group.count) || 0 })),
+        presidents: Array.isArray(data.presidents) ? data.presidents.map(p => ({
+          termNo: Number(p.termNo) || 0,
+          title: String(p.title ?? '').trim(),
+          yearLabel: String(p.yearLabel ?? '').trim(),
+          name: String(p.name ?? '').trim(),
+          company: String(p.company ?? '').trim(),
+          photo: String(p.photo ?? '').trim()
+        })) : [],
+        officers: Array.isArray(data.officers) ? data.officers.map(o => ({
+          role: String(o?.role ?? '').trim(),
+          name: String(o?.name ?? '').trim(),
+          company: String(o?.company ?? '').trim(),
+          memberId: String(o?.memberId ?? '').trim(),
+          photo: String(o?.photo ?? '').trim()
+        })) : [],
+        officersTerm: data.officersTerm && Number.isFinite(Number(data.officersTerm.termNo))
+          ? { termNo: Number(data.officersTerm.termNo), title: String(data.officersTerm.title ?? '').trim() } : null
       };
     }
 
@@ -777,6 +1062,9 @@
       members = data.members.map(member => ({ ...member, isLeader: Boolean(member.isLeader) }));
       events = data.events;
       groups = Array.isArray(data.groups) ? data.groups : [];
+      presidents = Array.isArray(data.presidents) ? data.presidents : [];
+      officers = Array.isArray(data.officers) ? data.officers : [];
+      officersTerm = data.officersTerm || null;
       if (!groupByNo(groupFilter)) groupFilter = '';
       renderMenu();
       categories = [...new Set(members.map(member => member.category).filter(Boolean))];
@@ -797,6 +1085,9 @@
       members = [];
       events = [];
       groups = [];
+      presidents = [];
+      officers = [];
+      officersTerm = null;
       groupFilter = '';
       categories = [];
       category = '';
