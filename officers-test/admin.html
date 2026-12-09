@@ -260,6 +260,7 @@
         member_not_found: '找不到指定會員或會員已停用。',
         dup_officer: '同一職位不可指派重複人員。',
         invalid_photo: '照片 ID 格式錯誤。',
+        invalid_phone: '非會員電話要有號碼，只能填數字、空白與 - / ( ) ・ • ，最多 60 字。',
         term_not_found: '找不到指定屆別。',
         busy: '系統忙碌中，請稍後再試。'
       };
@@ -1077,7 +1078,15 @@
           companyInput.maxLength = 60;
           companyInput.setAttribute('aria-label', role.name + ' 公司');
           companyLabel.append(companyInput);
-          nonMemberFields.append(nameLabel, companyLabel);
+          // 非會員電話（P7）：帶出原值，沒改就原值送回，不會把電話清掉。
+          const phoneLabel = el('label', '', '非會員電話');
+          const phoneInput = el('input');
+          phoneInput.type = 'tel';
+          phoneInput.value = existing?.memberId ? '' : (existing?.phone || '');
+          phoneInput.maxLength = 60;
+          phoneInput.setAttribute('aria-label', role.name + ' 電話');
+          phoneLabel.append(phoneInput);
+          nonMemberFields.append(nameLabel, companyLabel, phoneLabel);
           memberLabel.append(memberSel);
 
           memberSel.addEventListener('change', () => {
@@ -1088,7 +1097,7 @@
           roleBox.append(row);
           // 非會員列記住原本的照片鍵與姓名：沒改人就沿用照片，改了姓名才清空。
           const keptPhotoId = existing && !existing.memberId ? (existing.photo || existing.photoId || '') : '';
-          const entry = { role, memberSel, nameInput, companyInput, keptPhotoId, keptName: nameInput.value.trim() };
+          const entry = { role, memberSel, nameInput, companyInput, phoneInput, keptPhotoId, keptName: nameInput.value.trim() };
           officerRows.push(entry);
         }
         for (const role of roles) {
@@ -1156,12 +1165,12 @@
           try {
             // 依畫面順序送出（職位順序 × 該職位內列的順序）；未指派的列不送。
             const ordered = officerRows.slice().sort((a, b) => roles.indexOf(a.role) - roles.indexOf(b.role));
-            const officersPayload = ordered.map(({ role, memberSel, nameInput, companyInput, keptPhotoId, keptName }) => {
+            const officersPayload = ordered.map(({ role, memberSel, nameInput, companyInput, phoneInput, keptPhotoId, keptName }) => {
               if (memberSel.value) return { roleId: role.id, memberId: memberSel.value };
               const displayName = nameInput.value.trim();
               if (!displayName) return null;
               const photoId = keptPhotoId && displayName === keptName ? keptPhotoId : '';
-              return { roleId: role.id, memberId: '', displayName, company: companyInput.value.trim(), photoId };
+              return { roleId: role.id, memberId: '', displayName, company: companyInput.value.trim(), photoId, phone: phoneInput.value.trim() };
             }).filter(Boolean);
             const groups = form._groupSelects
               ? form._groupSelects.map(({ no, leaderSel }) => ({ no, leaderId: leaderSel.value }))

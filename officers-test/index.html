@@ -730,7 +730,7 @@
         if (member) info.setAttribute('aria-label', '查看' + officer.name + '的會員名片');
         info.append(el('span', 'officer-name', officer.name || '—'));
         if (officer.company) info.append(el('span', 'officer-company', officer.company));
-        const phone = member ? (member.mobile || member.phone) : '';
+        const phone = member ? (member.mobile || member.phone) : (officer.phone || '');
         if (phone) info.append(el('span', 'officer-phone', phone));
         row.append(info);
         const href = phone ? telHref(phone) : '';
@@ -738,7 +738,7 @@
           const call = el('a', 'btn officer-call', '撥號');
           call.setAttribute('href', href);
           call.setAttribute('aria-label', '撥給' + officer.name);
-          call.prepend(icon(member.mobile ? 'mobile' : 'phone'));
+          call.prepend(icon(!member || member.mobile ? 'mobile' : 'phone'));
           row.append(call);
         }
         section.append(row);
