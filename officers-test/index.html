@@ -26,7 +26,7 @@
     main{min-height:65vh}
     .shell{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
     .menu-trigger{margin-left:auto;margin-right:-10px;width:44px;height:44px;display:grid;place-items:center;border-radius:8px;background:transparent;color:var(--navy)}
-    .preview-label+.menu-trigger{margin-left:8px}
+    .preview-label:not([hidden])+.menu-trigger{margin-left:8px}
     .menu-panel{position:absolute;top:100%;right:12px;left:12px;max-width:406px;margin-left:auto;background:white;border:1px solid var(--line);border-radius:13px;box-shadow:0 14px 40px #142b4329;padding:14px}
     .menu-panel h2{margin:0 4px 10px;font-size:15px}
     .menu-group-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
