@@ -1033,7 +1033,8 @@
           name: String(o?.name ?? '').trim(),
           company: String(o?.company ?? '').trim(),
           memberId: String(o?.memberId ?? '').trim(),
-          photo: String(o?.photo ?? '').trim()
+          photo: String(o?.photo ?? '').trim(),
+          phone: String(o?.phone ?? '').trim()
         })) : [],
         officersTerm: data.officersTerm && Number.isFinite(Number(data.officersTerm.termNo))
           ? { termNo: Number(data.officersTerm.termNo), title: String(data.officersTerm.title ?? '').trim() } : null
