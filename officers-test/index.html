@@ -20,8 +20,7 @@
     .shell{width:100%;max-width:430px;min-height:100dvh;margin:0 auto;background:var(--paper);position:relative;isolation:isolate}
     .site-header{height:calc(76px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 20px 0;display:flex;align-items:center;background:#fffffff5;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;backdrop-filter:blur(12px)}
     .brand{display:flex;gap:10px;align-items:center;background:transparent;padding:0;text-align:left}
-    .brand-mark{width:39px;height:42px;display:grid;place-items:center;background:var(--navy);color:#fff;border-radius:4px;position:relative;font-size:24px;font-weight:900;line-height:1}
-    .brand-mark:after{content:"";position:absolute;right:0;bottom:0;width:11px;height:4px;background:var(--orange)}
+    .brand-mark{width:44px;height:44px;display:block;object-fit:contain;flex:0 0 auto}
     .brand-name{display:block;font-size:18px;font-weight:750;line-height:1.5;letter-spacing:.025em}
     .brand-sub{display:block;font-size:10px;color:var(--muted);letter-spacing:.14em}
     main{min-height:65vh}
@@ -205,7 +204,7 @@
   <div class="shell">
     <header class="site-header">
       <button class="brand" id="brandHome" type="button" aria-label="桃園市鋼鐵拓展協會首頁" disabled>
-        <span class="brand-mark" aria-hidden="true">H</span>
+        <img class="brand-mark" src="logo.png" alt="" width="44" height="44">
         <span><span class="brand-name">桃園市鋼鐵拓展協會</span><span class="brand-sub">STEEL CONNECTION · 會員服務</span></span>
       </button>
       <span class="preview-label" id="previewLabel" hidden>管理員預覽</span>
