@@ -126,6 +126,11 @@
     .officer-row label{font-size:13px;font-weight:650;display:block;margin-top:6px}
     .officer-row .non-member-fields{display:none}
     .officer-row .non-member-fields.visible{display:block}
+    .officer-role{border-top:1px solid var(--line);padding-top:10px;margin-top:6px;min-width:0}
+    .officer-role-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .officer-role-head + .officer-row{border-top:0}
+    .officer-person-head{display:flex;justify-content:flex-end}
+    .officer-add,.officer-remove{min-height:40px;padding:6px 14px;font-size:14px;white-space:nowrap}
     .officer-section-head{font-weight:700;font-size:17px;padding:16px 0 8px;border-top:1px solid var(--line);margin-top:8px}
     .officer-groups-manage{margin-top:0}
     .officer-groups-manage summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700;font-size:17px}
@@ -1007,11 +1012,21 @@
 
         // 職位行
         const form = el('form');
+        // 同一職位可多人（理事 9 位等）：每位一列，職位標題旁「＋加一位」，每列可移除。
         const officerRows = [];
-        for (const role of roles) {
-          const existing = termOfficers.find(o => o.roleId === role.id);
+        function addOfficerRow(role, roleBox, existing) {
           const row = el('div', 'officer-row');
-          row.append(el('div', 'officer-row-head', role.name));
+          const rowHead = el('div', 'officer-person-head');
+          const removeBtn = button('btn light officer-remove', '移除', () => {
+            const index = officerRows.indexOf(entry);
+            if (index >= 0) officerRows.splice(index, 1);
+            row.remove();
+            // 職位被移空時保留一列未指派。
+            if (!officerRows.some(item => item.role === role)) addOfficerRow(role, roleBox);
+          });
+          removeBtn.setAttribute('aria-label', '移除這位' + role.name);
+          rowHead.append(removeBtn);
+          row.append(rowHead);
 
           const memberLabel = el('label');
           memberLabel.textContent = '會員（選人）';
@@ -1044,8 +1059,21 @@
           });
 
           row.append(memberLabel, nonMemberFields);
-          form.append(row);
-          officerRows.push({ role, memberSel, nameInput, companyInput });
+          roleBox.append(row);
+          const entry = { role, memberSel, nameInput, companyInput };
+          officerRows.push(entry);
+        }
+        for (const role of roles) {
+          const roleBox = el('div', 'officer-role');
+          const roleHead = el('div', 'officer-row-head officer-role-head');
+          const addBtn = button('btn light officer-add', '＋加一位', () => addOfficerRow(role, roleBox));
+          addBtn.setAttribute('aria-label', role.name + ' 加一位');
+          roleHead.append(el('span', '', role.name), addBtn);
+          roleBox.append(roleHead);
+          const existingRows = termOfficers.filter(o => o.roleId === role.id);
+          if (existingRows.length) existingRows.forEach(existing => addOfficerRow(role, roleBox, existing));
+          else addOfficerRow(role, roleBox);
+          form.append(roleBox);
         }
 
         // 組長區塊（現任屆才顯示、沿用 groups.leaderId）
@@ -1096,7 +1124,9 @@
           saveBtn.disabled = true;
           adminMessage(formStatus, '正在儲存…');
           try {
-            const officersPayload = officerRows.map(({ role, memberSel, nameInput, companyInput }) => {
+            // 依畫面順序送出（職位順序 × 該職位內列的順序）；未指派的列不送。
+            const ordered = officerRows.slice().sort((a, b) => roles.indexOf(a.role) - roles.indexOf(b.role));
+            const officersPayload = ordered.map(({ role, memberSel, nameInput, companyInput }) => {
               if (memberSel.value) return { roleId: role.id, memberId: memberSel.value };
               if (!nameInput.value.trim()) return null;
               return { roleId: role.id, memberId: '', displayName: nameInput.value.trim(), company: companyInput.value.trim(), photoId: '' };
