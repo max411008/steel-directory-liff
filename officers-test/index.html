@@ -434,8 +434,14 @@
     }
 
     // 2026-12-07 會員照片（手冊裁圖）＋會員編號（MAX：照片、會員編號都要上去）
+    // 2026-12-09 個資補強 A：只用後端發的已簽照片網址（短效），沒給就顯示沒照片，不自己組 /p/<鍵>
+    const SIGNED_PHOTO_URL = /^https?:\/\/[^/?#]+\/p\/[0-9a-f]{32}\?e=\d{1,11}&s=[0-9a-f]{64}$/;
+    function signedPhotoUrl(value) {
+      const url = String(value ?? '').trim();
+      return SIGNED_PHOTO_URL.test(url) ? url : '';
+    }
     function photoUrl(member) {
-      return /^[0-9a-f]{24,64}$/.test(member.photo || '') ? API_URL + 'p/' + member.photo : '';
+      return signedPhotoUrl(member.photoUrl);
     }
 
     function memberNo(member) {
@@ -683,7 +689,7 @@
       if (presidents.length) {
         for (const p of presidents) {
           const card = el('article', 'card president-card');
-          const photoSrc = /^[0-9a-f]{24,64}$/.test(p.photo) ? API_URL + 'p/' + p.photo : '';
+          const photoSrc = photoUrl(p);
           const av = el('span', 'avatar', (Array.from(p.name)[0] || '？'));
           av.setAttribute('aria-hidden', 'true');
           if (photoSrc) {
@@ -1013,6 +1019,7 @@
           .map((member, index) => ({
             ...member,
             isLeader: list[index].isLeader === true,
+            photoUrl: signedPhotoUrl(list[index].photoUrl),
             officerRoles: Array.isArray(list[index].officerRoles) ? list[index].officerRoles.map(String) : []
           })))(
           data.members.filter(member => member && member.status !== '停用')),
@@ -1026,7 +1033,8 @@
           yearLabel: String(p.yearLabel ?? '').trim(),
           name: String(p.name ?? '').trim(),
           company: String(p.company ?? '').trim(),
-          photo: String(p.photo ?? '').trim()
+          photo: String(p.photo ?? '').trim(),
+          photoUrl: signedPhotoUrl(p.photoUrl)
         })) : [],
         officers: Array.isArray(data.officers) ? data.officers.map(o => ({
           role: String(o?.role ?? '').trim(),
@@ -1034,6 +1042,7 @@
           company: String(o?.company ?? '').trim(),
           memberId: String(o?.memberId ?? '').trim(),
           photo: String(o?.photo ?? '').trim(),
+          photoUrl: signedPhotoUrl(o?.photoUrl),
           phone: String(o?.phone ?? '').trim()
         })) : [],
         officersTerm: data.officersTerm && Number.isFinite(Number(data.officersTerm.termNo))
