@@ -950,10 +950,27 @@
       }
 
       // admin.officers.list returns terms, roles, officers (filtered by termNo), groups
-      // For the member dropdown we reuse adminMembers (already loaded by loadMembers)
-      const { terms, roles, officers, groups: groupList } = officerData;
+      // For the member dropdown we reuse adminMembers (loaded by loadMembers)；還沒載入就先載，
+      // 否則既有幹部在下拉找不到選項、儲存時會被當成空列刪掉。
+      if (!adminMembers.length) {
+        let loaded = null;
+        try { loaded = await loadMembers(); } catch { /* 下面補選項時改用幹部資料上的姓名 */ }
+        if (!section.isConnected) return;
+        if (!loaded?.ok) adminMessage(status, '會員清單載入失敗，下拉只顯示現有幹部；請重新整理後再改人選。', true);
+      }
+      const { terms, roles } = officerData;
       const memberList = adminMembers.filter(m => m.status === '啟用');
       let currentTermNo = officerData.termNo;
+
+      // 原本有人的列（停用會員、或會員清單沒有他）補一個選項，值保留原會員編號，不讓下拉變空。
+      function ensureMemberOption(select, id, name, company, inactive) {
+        if (!id || [...select.options].some(option => option.value === id)) return;
+        const member = adminMembers.find(m => m.id === id);
+        const label = member
+          ? member.name + (member.company ? '・' + member.company : '') + (member.status === '啟用' ? '' : '（已停用）')
+          : (name || id) + (company ? '・' + company : '') + (inactive ? '（已停用）' : '');
+        select.append(new Option(label, id));
+      }
 
       function renderOfficerForm() {
         // 清掉舊的表單（保留 status/retry）
@@ -976,11 +993,20 @@
           termSelect.disabled = true;
           try {
             const reloaded = await adminRequest('admin.officers.list', { termNo: selectedNo });
-            if (!reloaded.ok) { adminMessage(status, adminError(reloaded.reason), true); return; }
-            officerData.officers = reloaded.officers;
+            if (!reloaded.ok) {
+              // 切屆失敗：下拉還原回目前編輯中的屆，畫面與儲存對象保持一致。
+              adminMessage(status, adminError(reloaded.reason), true);
+              termSelect.value = String(currentTermNo ?? '');
+              return;
+            }
+            officerData.officers = reloaded.officers || [];
+            if (reloaded.groups) officerData.groups = reloaded.groups;
             currentTermNo = reloaded.termNo;
+            adminMessage(status, '');
           } catch {
             adminMessage(status, adminError(), true);
+            termSelect.value = String(currentTermNo ?? '');
+            return;
           } finally {
             termSelect.disabled = false;
           }
@@ -1007,7 +1033,7 @@
         section.append(termBar);
 
         const selectedTerm = terms.find(t => t.termNo === currentTermNo);
-        const termOfficers = officers; // list API 已按 termNo 過濾
+        const termOfficers = officerData.officers || []; // list API 已按 termNo 過濾；切屆後讀最新
 
         // 職位行
         const form = el('form');
@@ -1035,6 +1061,7 @@
           for (const m of memberList) {
             memberSel.append(new Option(m.name + (m.company ? '・' + m.company : ''), m.id));
           }
+          ensureMemberOption(memberSel, existing?.memberId, existing?.name, existing?.company, existing?.memberActive === false);
           memberSel.value = existing?.memberId || '';
 
           const nonMemberFields = el('div', 'non-member-fields' + (existing?.memberId ? '' : ' visible'));
@@ -1059,7 +1086,9 @@
 
           row.append(memberLabel, nonMemberFields);
           roleBox.append(row);
-          const entry = { role, memberSel, nameInput, companyInput };
+          // 非會員列記住原本的照片鍵與姓名：沒改人就沿用照片，改了姓名才清空。
+          const keptPhotoId = existing && !existing.memberId ? (existing.photo || existing.photoId || '') : '';
+          const entry = { role, memberSel, nameInput, companyInput, keptPhotoId, keptName: nameInput.value.trim() };
           officerRows.push(entry);
         }
         for (const role of roles) {
@@ -1076,7 +1105,8 @@
         }
 
         // 組長區塊（現任屆才顯示、沿用 groups.leaderId）
-        if (groupList && groupList.length) {
+        const groupList = officerData.groups;
+        if (selectedTerm?.isCurrent && groupList && groupList.length) {
           const groupsSection = el('details', 'card admin-panel officer-groups-manage');
           groupsSection.open = false;
           const groupsSummary = el('summary', '', '組長設定');
@@ -1092,6 +1122,7 @@
             for (const m of memberList) {
               leaderSel.append(new Option(m.name + '（' + m.id + '）', m.id));
             }
+            ensureMemberOption(leaderSel, group.leaderId, group.leaderName, '', false);
             leaderSel.value = group.leaderId || '';
             row.append(head, leaderSel);
             groupsSection.append(row);
@@ -1125,10 +1156,12 @@
           try {
             // 依畫面順序送出（職位順序 × 該職位內列的順序）；未指派的列不送。
             const ordered = officerRows.slice().sort((a, b) => roles.indexOf(a.role) - roles.indexOf(b.role));
-            const officersPayload = ordered.map(({ role, memberSel, nameInput, companyInput }) => {
+            const officersPayload = ordered.map(({ role, memberSel, nameInput, companyInput, keptPhotoId, keptName }) => {
               if (memberSel.value) return { roleId: role.id, memberId: memberSel.value };
-              if (!nameInput.value.trim()) return null;
-              return { roleId: role.id, memberId: '', displayName: nameInput.value.trim(), company: companyInput.value.trim(), photoId: '' };
+              const displayName = nameInput.value.trim();
+              if (!displayName) return null;
+              const photoId = keptPhotoId && displayName === keptName ? keptPhotoId : '';
+              return { roleId: role.id, memberId: '', displayName, company: companyInput.value.trim(), photoId };
             }).filter(Boolean);
             const groups = form._groupSelects
               ? form._groupSelects.map(({ no, leaderSel }) => ({ no, leaderId: leaderSel.value }))
