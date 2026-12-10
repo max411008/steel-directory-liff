@@ -201,8 +201,8 @@
     .activity-notes .total{font-weight:750;font-size:17px;margin-top:4px}
     /* 2026-12-09 個資補強 C：會員名片頁查閱者淡字浮水印（只在名片頁，pointer-events:none 不擋任何按鈕） */
     .viewer-watermark{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;overflow:hidden;pointer-events:none;user-select:none;-webkit-user-select:none;z-index:25;mix-blend-mode:difference}
-    .viewer-watermark-tiles{position:absolute;left:-60%;top:-40%;width:220%;height:180%;display:flex;flex-wrap:wrap;align-content:flex-start;gap:58px 46px;transform:rotate(-24deg);transform-origin:center}
-    .viewer-watermark-tiles span{font-size:13.5px;line-height:1.4;white-space:nowrap;color:rgb(255 255 255 / .15);font-weight:600;letter-spacing:.04em}
+    .viewer-watermark-tiles{position:absolute;inset:0}
+    .viewer-watermark-tiles span{position:absolute;transform-origin:center;font-size:13.5px;line-height:1.4;white-space:nowrap;color:rgb(255 255 255 / .15);font-weight:600;letter-spacing:.04em}
     @media(max-width:359px){
       .site-header{padding-inline:15px}
       .brand-name{font-size:16px}
@@ -1033,12 +1033,24 @@
       if (tiles.dataset.text === text) return;
       tiles.dataset.text = text;
       tiles.replaceChildren();
-      // 數量依視窗高度放大，短名稱＋高螢幕也鋪滿。
-      const count = Math.min(400, Math.max(120, Math.ceil(window.innerHeight / 8)));
-      for (let i = 0; i < count; i++) {
-        const span = document.createElement('span');
-        span.textContent = text;
-        tiles.append(span);
+      // 2026-12-09 MAX 15:39「數量少一點、規則性再亂數一點」：不再整齊斜鋪。
+      // 把畫面切成「每 150px 高一列、左右兩格」，每格放一個，位置在格內隨機、角度 -24°±14°、大小略有差；每次開名片都重新亂數。
+      const w = viewerWatermark.clientWidth || Math.min(window.innerWidth, 430);
+      const h = viewerWatermark.clientHeight || window.innerHeight;
+      const rows = Math.max(3, Math.round(h / 150));
+      const cellH = h / rows, cellW = w / 2;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < 2; c++) {
+          const span = document.createElement('span');
+          span.textContent = text;
+          const x = c * cellW + (Math.random() * 0.5 - 0.12) * cellW;
+          const y = r * cellH + (0.15 + Math.random() * 0.7) * cellH;
+          span.style.left = x.toFixed(1) + 'px';
+          span.style.top = y.toFixed(1) + 'px';
+          span.style.transform = 'rotate(' + (-24 + (Math.random() * 28 - 14)).toFixed(1) + 'deg)';
+          span.style.fontSize = (12.5 + Math.random() * 2.5).toFixed(1) + 'px';
+          tiles.append(span);
+        }
       }
     }
 
