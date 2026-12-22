@@ -39,6 +39,9 @@
     .member-card .member-groups{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
     .clear-group{min-height:44px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:white;font-size:14px;white-space:nowrap}
     .profile-group{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+    /* 02 fix r2：分組標籤上方加間距，避免緊貼照片或聯絡按鈕 */
+    .member-profile .profile-photo+.profile-group,.member-profile .contact-grid+.profile-photo{margin-top:14px}
+    .member-profile .profile-group{margin-top:14px}
     .profile-group .leader-line{font-size:14px;color:#e6edf3}
     .preview-label{margin-left:auto;padding:4px 8px;border-radius:6px;background:#e9eff3;color:var(--navy);font-size:12px;white-space:nowrap}
     .page-title{padding:24px 20px 20px}
@@ -105,6 +108,11 @@
     .filter-scroll{display:flex;gap:8px;overflow:auto;padding:0 20px 10px;scrollbar-width:none}
     .filter-chip{flex-shrink:0;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:white;font-size:14px}
     .filter-chip.active{background:var(--navy);color:white;border-color:var(--navy)}
+    .group-select{display:block;width:100%;min-height:48px;margin-top:10px;padding:8px 12px;border:1px solid #ccd7df;border-radius:9px;background:white;color:var(--navy);font-size:16px}
+    .active-filters{display:flex;flex-wrap:wrap;gap:8px;padding:4px 20px 0}
+    .active-filters:empty{display:none}
+    .active-filter{min-height:44px;max-width:100%;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#e8f0f7;color:var(--navy2);font-size:14px;text-align:left;overflow-wrap:anywhere}
+    .empty .clear-group{margin-top:14px}
     .results-header{padding:14px 20px 12px;display:flex;justify-content:space-between;align-items:center;font-size:14px}
     .results-header strong{color:var(--orange)}
     .empty{padding:32px 22px;text-align:center}
@@ -124,12 +132,25 @@
     .contact-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
     .contact-grid .btn{min-height:55px;padding-inline:7px;font-size:15px;text-align:center}
     .contact-grid .btn.email{background:#edf2f7;color:#3f5e7a;border-color:#dce5ef}
+    /* 02 fix r2：聯絡按鈕在深藍背景區，改白底深藍字才看得出是按鈕 */
+    .member-profile .contact-grid{margin-top:4px}
+    .member-profile .contact-grid .btn{background:white;color:var(--navy);border-color:rgba(255,255,255,.2)}
+    .member-profile .contact-grid .btn.email{background:#edf2f7;color:#3f5e7a;border-color:#dce5ef}
+    .member-profile .contact-grid .btn.light{background:rgba(255,255,255,.18);color:#e6edf3;border-color:rgba(255,255,255,.35)}
+    .contact-grid>.btn{align-self:start}
+    .contact-item{display:grid;gap:4px;align-content:start;min-width:0}
+    .dial-hint{font-size:12px;line-height:1.4;color:#e6edf3;text-align:center;overflow-wrap:anywhere}
     .info-row{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid #eef1f3}
-    .info-row:last-child{border-bottom:0;padding-bottom:0}
+    .info-row:last-child,.info-row:last-of-type{border-bottom:0;padding-bottom:0}
     .info-row>svg{color:#7a8d9d;width:19px;flex-shrink:0;margin-top:5px}
-    .info-row>div{min-width:0}
+    .info-row>div{min-width:0;flex:1 1 0}
     .info-label{font-size:12px;color:#7a8792;margin-bottom:2px}
     .info-value{font-size:15px;overflow-wrap:anywhere}
+    /* 03 fix r2：複製鈕固定寬度，不隨文字伸縮；提示文字獨立一行 */
+    .btn-copy-line{flex:0 0 auto;min-height:36px;padding:4px 12px;border-radius:7px;background:#e9eff3;color:var(--navy2);font-size:13px;border:1px solid #d0dae2;white-space:nowrap}
+    .line-copy-hint:empty{display:none}
+    .line-copy-hint{font-size:12px;color:var(--navy2);padding:0 0 10px 31px;border-bottom:1px solid #eef1f3}
+    .line-copy-hint:last-child{border-bottom:0;padding-bottom:0}
     button,input{font:inherit}
     button,a,input{-webkit-tap-highlight-color:transparent}
     button,a{touch-action:manipulation}
@@ -173,6 +194,7 @@
     .member-officers{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
     .presidents-list{padding:0 20px;display:grid;gap:14px}
     .president-card{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;padding:16px}
+    button.president-info{background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;width:100%;cursor:pointer}
     .president-term{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--orange);margin-bottom:3px}
     .president-name{font-size:19px;font-weight:750}
     .president-company{font-size:13px;color:var(--muted);margin-top:2px}
@@ -186,6 +208,7 @@
     .officer-info .officer-name{display:block;font-size:17px;font-weight:750;overflow-wrap:anywhere}
     .officer-info .officer-company,.officer-info .officer-phone{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
     .officer-info .officer-phone{color:var(--navy2)}
+    .view-card{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:5px;background:#e8f0f7;color:var(--navy2);font-size:13px;font-weight:650;white-space:nowrap;vertical-align:middle}
     .officer-call{flex:0 0 auto;min-height:44px;padding:8px 12px;white-space:nowrap}
     .charter-list{padding:0 20px;display:grid;gap:14px}
     .charter-chapter{padding:16px;overflow-wrap:anywhere}
@@ -370,6 +393,10 @@
     let currentIdToken = '';
     let viewerName = '';
     let viewerWatermark = null;
+    // 04 返回停原位：記憶體變數，不寫 storage，不記姓名電話
+    let _listScrollY = 0;
+    let _listMemberId = '';
+    let _restoreScrollOnNextFind = false;
 
     const MEMBER_FIELDS = [
       ['會員編號', 'id'], ['姓名', 'name'], ['職稱', 'title'], ['公司', 'company'],
@@ -424,8 +451,8 @@
       input.type = 'search';
       input.name = 'query';
       input.autocomplete = 'off';
-      input.placeholder = '找產品或服務';
-      input.setAttribute('aria-label', '找產品或服務');
+      input.placeholder = '找姓名、公司或產品';
+      input.setAttribute('aria-label', '找姓名、公司或產品');
       input.value = value;
       const submit = el('button', 'search-submit');
       submit.type = 'submit';
@@ -481,6 +508,7 @@
     function memberCard(member, index) {
       const card = button('card member-card', '', () => navigate('detail', index));
       card.setAttribute('aria-label', '查看' + member.name + '的會員名片');
+      if (member.id) card.dataset.memberId = member.id; // 04 返回停原位
       const header = el('span', 'member-heading-link');
       const identity = el('span', 'member-link');
       // 2026-12-07 MAX「公司名稱放最前面 負責人或代表人放下面」
@@ -705,10 +733,14 @@
             img.onerror = () => img.remove();
             av.append(img);
           }
-          const info = el('div');
+          const memberIndex = p.memberId ? members.findIndex(m => m.id.trim() === p.memberId) : -1;
+          const info = memberIndex >= 0 ? button('president-info', '', () => navigate('detail', memberIndex)) : el('div', 'president-info');
+          if (memberIndex >= 0) info.setAttribute('aria-label', '查看' + p.name + '的會員名片');
+          const presidentName = el('div', 'president-name', p.name || '—');
+          if (memberIndex >= 0) presidentName.append(el('span', 'view-card', '看名片 ›'));
           info.append(
             el('div', 'president-term', (p.title || '第' + p.termNo + '屆') + (p.yearLabel ? '・' + p.yearLabel : '')),
-            el('div', 'president-name', p.name || '—'),
+            presidentName,
             el('div', 'president-company', p.company)
           );
           card.append(av, info);
@@ -741,7 +773,9 @@
         const row = el('div', 'officer-row');
         const info = member ? button('officer-info', '', () => navigate('detail', index)) : el('div', 'officer-info');
         if (member) info.setAttribute('aria-label', '查看' + officer.name + '的會員名片');
-        info.append(el('span', 'officer-name', officer.name || '—'));
+        const officerName = el('span', 'officer-name', officer.name || '—');
+        if (member) officerName.append(el('span', 'view-card', '看名片 ›'));
+        info.append(officerName);
         if (officer.company) info.append(el('span', 'officer-company', officer.company));
         const phone = officer.phone || (member ? (member.mobile || member.phone) : '');
         if (phone) info.append(el('span', 'officer-phone', phone));
@@ -806,6 +840,24 @@
       app.replaceChildren(moreSubHeading(ACTIVITY_PLAN.title), wrap);
     }
 
+    // 05 使用中的條件：純函式。filters＝{ query, category, groupFilter }，三個都是字串
+    function activeFilters(filters, groupName) {
+      const list = [];
+      if (filters.query.trim()) list.push({ key: 'query', label: '關鍵字：' + filters.query.trim() });
+      if (filters.category) list.push({ key: 'category', label: '分類：' + filters.category });
+      if (filters.groupFilter) list.push({ key: 'groupFilter', label: '分組：' + (groupName || filters.groupFilter) });
+      return list;
+    }
+
+    // key＝query／category／groupFilter 只清那一個；all 全清；其他值不動
+    function clearFilters(filters, key) {
+      const next = { ...filters };
+      for (const name of ['query', 'category', 'groupFilter']) {
+        if (key === 'all' || key === name) next[name] = '';
+      }
+      return next;
+    }
+
     function renderFind() {
       const heading = el('div', 'page-title');
       heading.append(
@@ -820,6 +872,32 @@
       const summary = el('p', 'results-header');
       summary.setAttribute('role', 'status');
       const list = el('div', 'member-list');
+      const activeBox = el('div', 'active-filters');
+      activeBox.setAttribute('role', 'group');
+      activeBox.setAttribute('aria-label', '使用中的條件');
+      const groupSelect = el('select', 'group-select');
+      groupSelect.setAttribute('aria-label', '選擇分組');
+
+      function removeFilter(key) {
+        ({ query, category, groupFilter } = clearFilters({ query, category, groupFilter }, key));
+        renderMenu();
+        syncControls();
+        updateResults();
+        // 按下的鈕已隨條件消失，焦點交回主區，不留在不存在的元件上
+        app.focus({ preventScroll: true });
+      }
+
+      // 條件變了之後，輸入框、分組下拉、分類鈕一起跟上
+      function syncControls() {
+        const input = panel.querySelector('input');
+        if (input.value !== query) input.value = query;
+        groupSelect.value = groupFilter;
+        for (const chip of filters.children) {
+          const active = chip.dataset.category === category;
+          chip.classList.toggle('active', active);
+          chip.setAttribute('aria-pressed', String(active));
+        }
+      }
 
       function updateResults() {
         const keyword = query.trim().toLowerCase();
@@ -836,13 +914,21 @@
         label.append(el('strong', '', cards.length), document.createTextNode(' 位' + (group ? '' : '夥伴')));
         summary.replaceChildren(label);
         if (group) {
-          summary.append(button('clear-group', '✕ 看全部', () => {
-            groupFilter = '';
-            renderMenu();
-            updateResults();
-          }));
+          summary.append(button('clear-group', '✕ 看全部', () => removeFilter('all')));
         }
-        list.replaceChildren(...(cards.length ? cards : [emptyState('找不到符合的會員')]));
+        const conditions = activeFilters({ query, category, groupFilter }, group ? group.name : '');
+        activeBox.replaceChildren(...conditions.map(({ key, label: text }) => {
+          const item = button('active-filter', text + ' ✕', () => removeFilter(key));
+          item.setAttribute('aria-label', '移除條件 ' + text);
+          return item;
+        }));
+        if (cards.length) {
+          list.replaceChildren(...cards);
+        } else {
+          const empty = emptyState('找不到符合的會員');
+          if (conditions.length) empty.append(button('clear-group', '清除全部條件', () => removeFilter('all')));
+          list.replaceChildren(empty);
+        }
       }
 
       function updateQuery(value) {
@@ -852,19 +938,27 @@
 
       const panel = el('div', 'search-panel');
       panel.append(searchForm(query, updateQuery, updateQuery), el('p', 'search-help', '搜尋姓名、公司、職稱或產品。'));
+      if (groups.length) {
+        for (const [value, text] of [['', '全部分組'], ...groups.map(group => [String(group.no), group.name])]) {
+          const option = el('option', '', text);
+          option.value = value;
+          groupSelect.append(option);
+        }
+        groupSelect.addEventListener('change', () => {
+          groupFilter = groupSelect.value;
+          renderMenu();
+          updateResults();
+        });
+        panel.append(groupSelect);
+      }
       if (categories.length) {
         for (const label of ['', ...categories]) {
           const chip = button('filter-chip', label || '全部', () => {
             category = label;
-            const previous = filters.querySelector('[aria-pressed="true"]');
-            previous.classList.remove('active');
-            previous.setAttribute('aria-pressed', 'false');
-            chip.classList.add('active');
-            chip.setAttribute('aria-pressed', 'true');
+            syncControls();
             updateResults();
           });
-          chip.classList.toggle('active', label === category);
-          chip.setAttribute('aria-pressed', String(label === category));
+          chip.dataset.category = label;
           filters.append(chip);
         }
       }
@@ -873,7 +967,8 @@
       results.append(list);
       app.replaceChildren(heading, panel);
       if (categories.length) app.append(filters);
-      app.append(summary, results);
+      app.append(activeBox, summary, results);
+      syncControls();
       const active = filters.querySelector('.active');
       if (active) filters.scrollLeft = active.offsetLeft - filters.offsetLeft - 20;
       updateResults();
@@ -882,7 +977,8 @@
     // 欄位裡寫了兩支以上號碼（03-386-1059•385-0269、03-362-9628~9、02-… 03-…）時只撥第一支，
     // 不把全部數字串成一個號碼（2026-12-09 MAX 回報按「撥市話」跳出 0338610593850269）。
     function telHref(value) {
-      let first = String(value || '').trim().split(/[~～•·、,，\/;；#轉]|[（(](?=\D)/)[0];
+      // 2026-12-22 補審第 5 條：開頭的括號註記（「(公)」「（代表號）」）先拿掉；全形中點「・」「．」也算分隔；分機寫法（分機、ext、*）後面不撥
+      let first = String(value || '').trim().replace(/^(?:[（(][^0-9）)]*[）)]\s*)+/, '').split(/[~～•·・．、,，\/;；#＃*＊轉]|分機|內線|ext\.?|[（(](?=\D)/i)[0];
       // 空白隔開的第二支號碼也切掉；前段還湊不滿一支號碼（不到 9 碼、接上去不超過 10 碼，如「0922 714 811」）或國際碼寫法就不切
       if (!first.startsWith('+')) {
         const parts = first.split(/\s+(?=[\d（(])/);
@@ -894,9 +990,46 @@
       return digits ? 'tel:' + (first.startsWith('+') ? '+' : '') + digits : '';
     }
 
+    // 06 市話欄要列幾顆撥號鈕：純函式，號碼一律交給 telHref 整理。
+    // 恰好兩支不同的完整號碼才回兩筆，其餘回一筆（撥的號碼＝telHref 整欄的結果，與原本相同）。
+    // 分機只算給緊接在前面的那支號碼；前面沒有完整號碼的分機不硬掛到別支。
+    function phoneDials(value, toHref) {
+      const text = String(value || '').trim();
+      const whole = toHref(text);
+      if (!whole) return [];
+      const extPattern = /(?:分機|內線|ext\.?|[#＃*＊轉])\s*[:：]?\s*(\d{1,6}(?!\d)(?:\s*[、,，\/~～]\s*\d{1,5}(?!\s*[-－\d]))*)/i;
+      const extOf = part => (part.match(extPattern) || [])[1] || '';
+      const isFull = href => /^tel:(?:0\d{8,9}|\+\d{10,15})$/.test(href);
+      const found = [];
+      let current = null;
+      const segments = text.split(/[•·・．、,，\/;；]|\s+(?=(?:[（(][^0-9）)]*[）)]\s*)?(?:[（(]?0\d|\+\d))/)
+        .map(part => part.trim()).filter(Boolean);
+      for (const segment of segments) {
+        const href = toHref(segment);
+        if (isFull(href)) {
+          current = { href, text: segment };
+          found.push(current);
+        } else if (current && (/^[（(]?\s*(?:分機|內線|ext|[#＃*＊轉])/i.test(segment) || (extOf(current.text) && /^\d{1,5}[）)]?$/.test(segment)))) {
+          current.text += '、' + segment;
+        } else {
+          current = null;
+        }
+      }
+      const dials = [];
+      for (const item of found) {
+        const ext = extOf(item.text.replace(/、(?=[（(]?\s*(?:分機|內線|ext|[#＃*＊轉]))/gi, ' '));
+        const same = dials.find(dial => dial.href === item.href);
+        if (!same) dials.push({ href: item.href, ext, number: item.text.split(/[（(]?\s*(?:分機|內線|ext|[#＃*＊轉])/i)[0].replace(/[、\s]+$/, '') });
+        else if (ext && !same.ext.split('、').includes(ext)) same.ext = [same.ext, ext].filter(Boolean).join('、');
+      }
+      // 沒寫區碼等湊不成完整號碼的：照舊撥整欄的結果，分機只看第一段自己寫的
+      if (dials[0]?.href !== whole) return [{ href: whole, ext: toHref(segments[0]) === whole ? extOf(segments[0]) : '', number: '' }];
+      return dials.length === 2 ? dials : [dials[0]];
+    }
+
     function renderMember(member, index, from) {
       const profile = el('section', 'member-profile');
-      const back = button('back-link', from === 'home' ? '回首頁' : from === 'officers' ? '回幹部聯絡資訊' : '回會員列表', () => history.back());
+      const back = button('back-link', from === 'home' ? '回首頁' : from === 'officers' ? '回幹部聯絡資訊' : from === 'presidents' ? '回歷屆會長' : '回會員列表', () => history.back());
       back.prepend(icon('back'));
       const identity = el('div', 'profile-identity');
       const name = el('div');
@@ -906,26 +1039,8 @@
       if (memberNo(member)) name.append(el('p', 'member-no', memberNo(member)));
       identity.append(avatar(member, index, true), name);
       profile.append(back, el('div', 'eyebrow', '會員電子名片'), identity);
-      if (photoUrl(member)) {
-        const photo = document.createElement('img');
-        photo.src = photoUrl(member); photo.alt = member.name + '的照片'; photo.className = 'profile-photo';
-        photo.onerror = () => photo.remove();
-        profile.append(photo);
-      }
-      const group = groupByNo(member.groupNo);
-      if (group) {
-        const line = el('div', 'profile-group');
-        line.append(el('span', 'tag', group.name));
-        if (member.isLeader) line.append(el('span', 'leader-badge', '組長'));
-        else if (group.leaderName) line.append(el('span', 'leader-line', '組長：' + group.leaderName));
-        profile.append(line);
-      }
-      const officerProfileTags = memberOfficerTags(member);
-      if (officerProfileTags) profile.append(officerProfileTags);
-      const tags = productTags(member.products);
-      if (member.category) tags.append(el('span', 'tag', member.category));
-      if (tags.childElementCount) profile.append(tags);
 
+      // 02 聯絡按鈕上移：先建 actions，插到姓名正下方（大圖與分組之前）
       const contacts = el('section', 'card detail-card');
       const actions = el('div', 'contact-grid');
       const rows = el('div', 'contact-info');
@@ -946,9 +1061,55 @@
         const row = el('div', 'info-row');
         const info = el('div');
         info.append(el('div', 'info-label', label), el('div', 'info-value', value));
-        row.append(icon(glyph), info);
-        rows.append(row);
+        // 03 LINE ID 複製鈕
+        if (glyph === 'chat') {
+          const copyBtn = el('button', 'btn-copy-line', '複製');
+          copyBtn.type = 'button';
+          // 03 fix r2：提示文字獨立一行，不擠壓 LINE ID 顯示
+          const hintP = el('p', 'line-copy-hint');
+          hintP.setAttribute('role', 'status');
+          copyBtn.addEventListener('click', () => {
+            const id = String(value);
+            const lineIdEl = info.querySelector('.info-value');
+            const fallback = () => {
+              lineIdEl.style.userSelect = 'text';
+              lineIdEl.style.webkitUserSelect = 'text';
+              hintP.textContent = '請長按選取';
+            };
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(id).then(() => {
+                  hintP.textContent = '已複製，到 LINE 的加入好友選搜尋貼上';
+                  setTimeout(() => { hintP.textContent = ''; }, 3000);
+                }).catch(fallback);
+              } else {
+                fallback();
+              }
+            } catch (_) { fallback(); }
+          });
+          row.append(icon(glyph), info, copyBtn);
+          rows.append(row, hintP);
+        } else {
+          row.append(icon(glyph), info);
+          rows.append(row);
+        }
         if (!href) continue;
+        if (glyph === 'phone') {
+          // 06 撥市話：有分機就在鈕下提示；兩支完整號碼各一顆，下方寫明是哪一支
+          const dials = phoneDials(value, telHref);
+          for (const dial of dials) {
+            const call = el('a', 'btn', action);
+            call.setAttribute('href', dial.href);
+            call.prepend(icon(glyph));
+            const hints = [dials.length > 1 ? dial.number : '', dial.ext ? '接通後轉分機 ' + dial.ext : ''].filter(Boolean);
+            if (!hints.length) { actions.append(call); continue; }
+            const item = el('div', 'contact-item');
+            item.append(call, ...hints.map(hint => el('p', 'dial-hint', hint)));
+            call.setAttribute('aria-label', [action, ...hints].join('，'));
+            actions.append(item);
+          }
+          continue;
+        }
         const link = el('a', ('btn ' + tone).trim(), action);
         link.setAttribute('href', href);
         if (glyph === 'pin') {
@@ -958,9 +1119,32 @@
         link.prepend(icon(glyph));
         actions.append(link);
       }
+      // 02 聯絡按鈕上移：只有按鈕時才插（有資料才有按鈕）
+      if (actions.childElementCount) profile.append(actions);
+
+      if (photoUrl(member)) {
+        const photo = document.createElement('img');
+        photo.src = photoUrl(member); photo.alt = member.name + '的照片'; photo.className = 'profile-photo';
+        photo.onerror = () => photo.remove();
+        profile.append(photo);
+      }
+      const group = groupByNo(member.groupNo);
+      if (group) {
+        const line = el('div', 'profile-group');
+        line.append(el('span', 'tag', group.name));
+        if (member.isLeader) line.append(el('span', 'leader-badge', '組長'));
+        else if (group.leaderName) line.append(el('span', 'leader-line', '組長：' + group.leaderName));
+        profile.append(line);
+      }
+      const officerProfileTags = memberOfficerTags(member);
+      if (officerProfileTags) profile.append(officerProfileTags);
+      const tags = productTags(member.products);
+      if (member.category) tags.append(el('span', 'tag', member.category));
+      if (tags.childElementCount) profile.append(tags);
+
       app.replaceChildren(profile);
       if (rows.childElementCount) {
-        contacts.append(el('h2', '', '直接聯繫'), actions, rows);
+        contacts.append(el('h2', '', '直接聯繫'), rows);
         app.append(contacts);
       }
     }
@@ -982,7 +1166,26 @@
       currentView = ['find', 'events', 'more', 'presidents', 'charter', 'activities', 'officers'].includes(view) || (view === 'detail' && members[index]) ? view : 'home';
       if (currentView !== 'detail') updateWatermark(false);
       if (currentView === 'detail') renderMember(members[index], index, from);
-      else if (currentView === 'find') renderFind();
+      else if (currentView === 'find') {
+        renderFind();
+        // 04 返回停原位：清單畫好後還原捲動位置
+        if (_restoreScrollOnNextFind) {
+          _restoreScrollOnNextFind = false;
+          const listEl = document.querySelector('.member-list');
+          if (listEl) {
+            const cards = Array.from(listEl.querySelectorAll('[data-member-id]'));
+            const ids = cards.map(c => c.dataset.memberId);
+            const restoreIdx = pickRestoreIndex(ids, _listMemberId);
+            if (cards[restoreIdx]) {
+              requestAnimationFrame(() => { cards[restoreIdx].scrollIntoView({ block: 'center' }); });
+            } else {
+              requestAnimationFrame(() => { window.scrollTo(0, _listScrollY); });
+            }
+          } else {
+            requestAnimationFrame(() => { window.scrollTo(0, _listScrollY); });
+          }
+        }
+      }
       else if (currentView === 'events') renderEvents();
       else if (currentView === 'more') renderMore();
       else if (currentView === 'presidents') renderPresidents();
@@ -1054,7 +1257,26 @@
       }
     }
 
+    // 04 返回停原位：純函式，從清單陣列與目標 memberId 選最接近的還原索引
+    function pickRestoreIndex(cardIds, targetId) {
+      if (!targetId || !cardIds.length) return 0;
+      const idx = cardIds.indexOf(targetId);
+      if (idx !== -1) return idx;
+      // 找字典序最接近的位置（已不在清單時停在最接近的）
+      let lo = 0;
+      for (let i = 0; i < cardIds.length; i++) {
+        if (cardIds[i] < targetId) lo = i + 1;
+      }
+      return Math.min(lo, cardIds.length - 1);
+    }
+
     function navigate(view, memberIndex) {
+      // 04 返回停原位：進名片前儲存清單捲動位置與會員編號
+      if (view === 'detail' && currentView === 'find') {
+        _listScrollY = window.scrollY;
+        _listMemberId = members[memberIndex]?.id || '';
+        _restoreScrollOnNextFind = true;
+      }
       const state = { view, memberIndex, memberId: members[memberIndex]?.id, from: view === 'detail' ? currentView : null };
       if (view === 'detail' && currentIdToken && members[memberIndex]?.id) {
         // 2026-12-09 個資補強 B：開名片時靜默送瀏覽紀錄，不等回應、失敗不影響前台。
@@ -1068,6 +1290,7 @@
       query = value;
       category = label;
       groupFilter = '';
+      _restoreScrollOnNextFind = false; // 04 新搜尋不還原舊位置
       navigate('find');
     }
 
@@ -1095,7 +1318,8 @@
           name: String(p.name ?? '').trim(),
           company: String(p.company ?? '').trim(),
           photo: String(p.photo ?? '').trim(),
-          photoUrl: signedPhotoUrl(p.photoUrl)
+          photoUrl: signedPhotoUrl(p.photoUrl),
+          memberId: typeof p.memberId === 'string' ? p.memberId.trim() : ''
         })) : [],
         officers: Array.isArray(data.officers) ? data.officers.map(o => ({
           role: String(o?.role ?? '').trim(),
