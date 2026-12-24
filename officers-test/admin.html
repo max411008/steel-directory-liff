@@ -527,13 +527,15 @@
       return parsed?.time ? parsed.day.replaceAll('/', '-') + 'T' + parsed.time : '';
     }
 
-    // 開新一屆的確認文字。屆號規則同後端：複製現任屆（沒有現任取最大屆），新屆＝最大屆＋1；算不出來寫（未知）。
+    // 開新一屆的確認文字。屆號規則同後端 planTermNew：新屆＝最大屆（至少 0）＋1、上限 999；複製現任屆，沒有現任取最大屆，
+    // 來源是 0 時後端不複製名單。屆號可以是 0 或負數；清單空的或有非整數就算不出來，寫（未知）。
     function newTermConfirmLines(terms, startDate, today) {
       const numbers = (terms || []).map(term => term.termNo);
-      const valid = numbers.length > 0 && numbers.every(no => Number.isInteger(no) && no > 0);
-      const max = valid ? Math.max(...numbers) : 0;
+      const valid = numbers.length > 0 && numbers.every(no => Number.isInteger(no));
+      const max = valid ? Math.max(0, ...numbers) : 0;
       const source = valid ? terms.find(term => term.isCurrent === true)?.termNo ?? max : '（未知）';
-      const lines = ['將複製第 ' + source + ' 屆的名單，建立第 ' + (valid ? max + 1 : '（未知）') +
+      const next = valid && max < 999 ? max + 1 : '（未知）';
+      const lines = [(source === 0 ? '沒有名單可複製，將建立第 ' : '將複製第 ' + source + ' 屆的名單，建立第 ') + next +
         ' 屆，送出後立刻切換為現任（不是預約，開始日只是紀錄）'];
       if (isFutureDate(startDate, today)) lines.push('開始日在未來，但送出後會員現在就會看到新一屆');
       return lines;
