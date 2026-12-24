@@ -138,13 +138,19 @@
     .officer-groups-manage small{font-weight:400;color:var(--muted);margin-left:8px}
     .officer-current-field{display:flex;align-items:center;gap:10px;min-height:48px;margin-top:14px;font-size:15px;font-weight:650;cursor:pointer}
     .officer-current-field input[type=checkbox]{width:22px;height:22px;min-height:0;flex:0 0 auto;margin:0}
-    .officer-current-field.locked,.officer-current-field.locked input{cursor:not-allowed}
-    .officer-current-hint{margin:0 0 8px;font-size:13px;color:var(--muted)}
+    .officer-current-hint{margin:14px 0 8px;font-size:13px;color:var(--muted)}
     .officer-row select[aria-invalid=true]{border:2px solid #a34223;background:#fdf3ef}
     .officer-row select[aria-invalid=true]:focus{outline:3px solid #a34223;outline-offset:2px}
     .officer-leader-error{margin:2px 0 0;font-size:14px;font-weight:650;color:#a34223}
     .officer-leader-error:empty{display:none}
     .admin-hint{margin:4px 0 0;font-size:13px;color:var(--muted)}
+    .admin-field.date-pick{font-size:13px;font-weight:400;color:var(--muted)}
+    .notice-hint{margin:-5px 0 13px;padding:8px 10px;border-radius:8px;background:#faeee6;color:#a34223;font-size:14px}
+    .admin-dialog{width:min(340px,calc(100vw - 40px));padding:20px;border:0;border-radius:13px;color:var(--navy);box-shadow:0 8px 32px #142b4355}
+    .admin-dialog::backdrop{background:#142b4388}
+    .admin-dialog h2{font-size:18px;line-height:1.5}
+    .admin-dialog p{margin-top:10px;font-size:15px;line-height:1.7}
+    .admin-dialog .admin-toolbar{margin:18px 0 0}
   </style>
 </head>
 <body>
@@ -176,7 +182,7 @@
 
     // 部署或回滾時，與 index.html 使用同一個後端網址。
     const API_URL = 'https://steel-directory-api-officers-test.steel-directory-api.workers.dev/';
-    const SESSION_KEY = 'steel-directory-admin';
+    const SESSION_KEY = 'steel-directory-test-admin';
     const app = document.getElementById('app');
     const account = document.getElementById('account');
     const accountName = document.getElementById('accountName');
@@ -334,6 +340,65 @@
       return !photoRemoved && keptPhotoId ? keptPhotoId : '';
     }
 
+    // 查閱紀錄的名稱：只收文字，前後半形／全形空白、換行、定位字元清掉；其他型別視為沒有名稱。
+    function cleanViewName(value) {
+      return typeof value === 'string' ? value.trim() : '';
+    }
+
+    // 內部鍵：有識別碼用識別碼，沒有才退回名稱。只在程式內比對用，不寫進畫面或 DOM 屬性。
+    function viewPersonKey(id, name) {
+      const text = typeof id === 'string' || typeof id === 'number' ? String(id) : '';
+      return text ? 'id:' + text : 'name:' + cleanViewName(name);
+    }
+
+    // 識別碼鍵 → 畫面名稱。entries = [{ id, name }]，新的在前；同一人多個名稱取最近一次的非空白名稱。
+    // 同名不同人依識別碼排序加 ①②…；回傳的 Map 已照名稱、識別碼排好。
+    function viewPersonLabels(entries) {
+      const names = new Map();
+      for (const { id, name } of entries) {
+        const key = viewPersonKey(id, name);
+        if (!names.get(key)) names.set(key, cleanViewName(name));
+      }
+      const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+      const people = [...names].map(([key, name]) => ({ key, name: name || '（未命名）' }));
+      people.sort((a, b) => a.name.localeCompare(b.name, 'zh-TW') || order(a.name, b.name) || order(a.key, b.key));
+      const totals = new Map();
+      for (const { name } of people) totals.set(name, (totals.get(name) || 0) + 1);
+      const used = new Map();
+      const labels = new Map();
+      for (const { key, name } of people) {
+        const no = (used.get(name) || 0) + 1;
+        used.set(name, no);
+        const mark = no <= 20 ? String.fromCodePoint(0x2460 + no - 1) : '(' + no + ')';
+        labels.set(key, totals.get(name) > 1 ? name + ' ' + mark : name);
+      }
+      return labels;
+    }
+
+    // 下拉選項：只列這批紀錄裡出現的人，順序沿用 labels。
+    function buildViewsFilterOptions(views, viewerLabels, targetLabels) {
+      const pick = (labels, idField, nameField) => {
+        const present = new Set((views || []).map(v => viewPersonKey(v[idField], v[nameField])));
+        return [...labels].filter(([key]) => present.has(key)).map(([key, label]) => ({ key, label }));
+      };
+      return {
+        viewers: pick(viewerLabels, 'viewer_id', 'viewer_name'),
+        targets: pick(targetLabels, 'target_id', 'target_name')
+      };
+    }
+
+    // 依內部鍵篩紀錄；空字串＝不限。
+    function filterViewRecords(views, viewerKey, targetKey) {
+      return (views || []).filter(v =>
+        (!viewerKey || viewPersonKey(v.viewer_id, v.viewer_name) === viewerKey) &&
+        (!targetKey || viewPersonKey(v.target_id, v.target_name) === targetKey));
+    }
+
+    // 次數只收非負整數，其餘（NaN、負數、小數、非數字）顯示「—」。
+    function viewCountText(value) {
+      return Number.isInteger(value) && value >= 0 ? String(value) : '—';
+    }
+
     // 純函式：判斷查閱統計是否需要標「以上」（供測試抽取）。
     // views = 已取回的全部紀錄陣列，limit = 後端查詢上限（通常 200）。
     // sevenDaysAgo = 7 天前的 unix 秒。
@@ -352,6 +417,131 @@
       select.value = String(selected || '');
       return select;
     }
+
+    function countOffscreen(selectedIds, visible) {
+      const visibleIds = new Set(visible.map(m => m.id).filter(Boolean));
+      let count = 0;
+      for (const id of selectedIds) { if (!visibleIds.has(id)) count++; }
+      return count;
+    }
+
+    function batchConfirmText(total, offscreen, groupLabel) {
+      const extra = offscreen > 0 ? '（含畫面外 ' + offscreen + ' 人）' : '';
+      return '共 ' + total + ' 人' + extra + ' → ' + groupLabel;
+    }
+
+    function hasFormChanged(original, current) {
+      if (!original || !current) return false;
+      const keys = Object.keys(original);
+      return keys.some(k => original[k] !== current[k]);
+    }
+
+    function confirmLeave() {
+      return window.confirm('還有沒存的修改\n繼續編輯（取消）／放棄修改（確定）');
+    }
+
+    // 確認窗：按確認回 true；按取消、按 Esc 回 false。掛在 app 裡，登入逾時換掉整頁時跟著消失、不會送出。
+    function askConfirm(title, lines, cancelText, okText) {
+      const dialog = el('dialog', 'admin-dialog');
+      if (!dialog.showModal) return Promise.resolve(window.confirm([title, ...lines].join('\n')));
+      dialog.setAttribute('aria-label', title);
+      const actions = el('div', 'admin-toolbar');
+      actions.append(button('btn light', cancelText, () => dialog.close()), button('btn', okText, () => dialog.close('ok')));
+      dialog.append(el('h2', '', title), ...lines.map(line => el('p', '', line)), actions);
+      return new Promise(resolve => {
+        dialog.addEventListener('close', () => {
+          dialog.remove();
+          resolve(dialog.returnValue === 'ok');
+        });
+        app.append(dialog);
+        dialog.showModal();
+      });
+    }
+
+    // 判讀「2026/12/31 18:30」這類文字（. / - 年月日、可帶星期、時段取開始時間）。
+    // 回 { day: 'YYYY/MM/DD', time: 'HH:MM' 或 '' }；沒寫年份、日期不存在、其他文字一律回 null，不猜。
+    function parseDateText(text) {
+      const match = String(text ?? '').trim().match(
+        /^(\d{4})\s*[./年-]\s*(\d{1,2})\s*[./月-]\s*(\d{1,2})((?:[\sT日]|[（(](?:星期|週|周)?[一二三四五六日天][）)])*)(?:(\d{1,2})[:：](\d{2})(?:\s*[-–—~～至]\s*\d{1,2}[:：]\d{2})?)?$/);
+      if (!match) return null;
+      const [year, month, date] = match.slice(1, 4).map(Number);
+      const [gap, hour, minute] = [match[4], match[5], match[6]];
+      if (month < 1 || month > 12 || date < 1 || date > new Date(year, month, 0).getDate()) return null;
+      if (hour && (!gap || hour > 23 || minute > 59)) return null;
+      const pad = value => String(value).padStart(2, '0');
+      return { day: [match[1], pad(month), pad(date)].join('/'), time: hour ? pad(hour) + ':' + minute : '' };
+    }
+
+    // 兩欄都判讀得出來、且截止晚於活動才回 true。同一天只要有一欄沒寫時間就不比時間。
+    function isDeadlineAfterEvent(deadlineText, eventText) {
+      const deadline = parseDateText(deadlineText);
+      const event = parseDateText(eventText);
+      if (!deadline || !event) return false;
+      if (deadline.day !== event.day) return deadline.day > event.day;
+      return Boolean(deadline.time && event.time) && deadline.time > event.time;
+    }
+
+    // 類型是「公告」的活動不進活動清單，改在會員首頁置頂。index.html 與 admin.html 各一份，內容要相同（有測試）。
+    function isNotice(event) {
+      return String(event?.type ?? '').trim() === '公告';
+    }
+
+    // 台北時間的今天，YYYY/MM/DD；跟這台裝置的時區無關。
+    function taipeiDay(now) {
+      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(now).map(part => [part.type, part.value]));
+      return [parts.year, parts.month, parts.day].join('/');
+    }
+
+    // 「公告＋上架」但會員首頁看不到的原因；看得到、或不是要上架的公告回空字串。
+    function noticeHiddenReason(record, now) {
+      if (!isNotice(record) || record.status !== '上架') return '';
+      const day = parseDateText(record.deadline)?.day;
+      if (!day) return '公告的到期日（報名截止那格）沒填，或讀不出年月日';
+      return day < taipeiDay(now) ? '公告的到期日已經過了：' + day : '';
+    }
+
+    // 活動列表按上架／下架的確認文字；公告上架後會員仍看不到時一併說明。
+    function eventToggleText(event, next, now) {
+      const reason = noticeHiddenReason({ ...event, status: next }, now);
+      return '確定' + next + '「' + event.title + '」？' + (reason ? '\n' + reason + '，上架後也不會出現在會員首頁' : '');
+    }
+
+    // 開始日是否在今天之後；today 用這台裝置的日期。
+    function isFutureDate(text, today) {
+      const start = parseDateText(text);
+      const now = parseDateText([today.getFullYear(), today.getMonth() + 1, today.getDate()].join('/'));
+      return Boolean(start && now) && start.day > now.day;
+    }
+
+    // 日期時間選擇的值（2026-12-31T18:30）→ 填進欄位的標準文字；沒選完整回空字串。
+    function pickerToText(value) {
+      const parsed = parseDateText(String(value ?? '').slice(0, 16));
+      return parsed?.time ? parsed.day + ' ' + parsed.time : '';
+    }
+
+    // 欄位文字 → 日期時間選擇的值；判讀不出日期與時間就留空。
+    function textToPicker(text) {
+      const parsed = parseDateText(text);
+      return parsed?.time ? parsed.day.replaceAll('/', '-') + 'T' + parsed.time : '';
+    }
+
+    // 開新一屆的確認文字。屆號規則同後端：複製現任屆（沒有現任取最大屆），新屆＝最大屆＋1；算不出來寫（未知）。
+    function newTermConfirmLines(terms, startDate, today) {
+      const numbers = (terms || []).map(term => term.termNo);
+      const valid = numbers.length > 0 && numbers.every(no => Number.isInteger(no) && no > 0);
+      const max = valid ? Math.max(...numbers) : 0;
+      const source = valid ? terms.find(term => term.isCurrent === true)?.termNo ?? max : '（未知）';
+      const lines = ['將複製第 ' + source + ' 屆的名單，建立第 ' + (valid ? max + 1 : '（未知）') +
+        ' 屆，送出後立刻切換為現任（不是預約，開始日只是紀錄）'];
+      if (isFutureDate(startDate, today)) lines.push('開始日在未來，但送出後會員現在就會看到新一屆');
+      return lines;
+    }
+
+    // 編輯畫面登記的離開檢查：切分頁、返回、取消都先問它；回 true 才能離開（它自己會收掉關頁提醒）。
+    let leaveGuard = null;
+    function canLeave() { return !leaveGuard || leaveGuard(); }
 
     function renderAdmin(message = '') {
       const heading = el('div', 'page-title');
@@ -394,16 +584,38 @@
       filter.addEventListener('change', () => { adminGroupFilter = filter.value; updateResults(); });
       filterBar.append(filter);
       const batchBar = el('div', 'group-bar');
-      const target = groupSelect('', '移出分組');
+      const target = el('select');
       target.setAttribute('aria-label', '批次改到哪一組');
-      target.value = '1';
-      const apply = button('btn', '', () => batchRegroup(target.value, apply, status));
-      batchBar.append(target, apply);
+      target.append(new Option('請選擇目的組', ''));
+      for (const group of adminGroups) {
+        target.append(new Option(group.name + '（' + group.count + ' 人）', String(group.no)));
+      }
+      target.append(new Option('移出分組', '__ungrouped__'));
+      const targetHint = el('span', 'admin-hint batch-target-hint', '');
+      targetHint.style.cssText = 'display:none;color:#a34223;font-size:13px;align-self:center';
+      target.addEventListener('change', () => { targetHint.style.display = 'none'; });
+      const clearBtn = button('btn light', '清空選取', () => { selectedIds.clear(); updateResults(); });
+      clearBtn.style.cssText = 'white-space:nowrap;padding:8px 12px;min-height:40px;font-size:14px';
+      const apply = button('btn', '', () => {
+        if (!target.value) { targetHint.style.display = 'inline'; return; }
+        const groupNo = target.value === '__ungrouped__' ? '' : target.value;
+        batchRegroup(groupNo, apply, status, target.value === '__ungrouped__' ? '' : null, visible);
+      });
+      batchBar.append(target, targetHint, apply, clearBtn);
       let visible = [];
 
       function updateBatch() {
-        apply.textContent = '已選 ' + selectedIds.size + ' 人，批次改組';
-        apply.disabled = !selectedIds.size;
+        const total = selectedIds.size;
+        const offscreen = countOffscreen(selectedIds, visible);
+        if (total === 0) {
+          apply.textContent = '批次改組';
+        } else if (offscreen > 0) {
+          apply.textContent = '已選 ' + total + ' 人（含畫面外 ' + offscreen + ' 人），批次改組';
+        } else {
+          apply.textContent = '已選 ' + total + ' 人，批次改組';
+        }
+        apply.disabled = !total;
+        clearBtn.disabled = !total;
         selectAll.checked = visible.length > 0 && visible.every(member => selectedIds.has(member.id));
       }
 
@@ -478,11 +690,13 @@
       app.replaceChildren(heading, summary, section);
     }
 
-    async function batchRegroup(groupNo, control, status) {
+    async function batchRegroup(groupNo, control, status, _unused, currentVisible) {
       const ids = [...selectedIds].filter(id => adminMembers.some(member => member.id === id));
       if (!ids.length) return adminMessage(status, adminError('invalid_ids'), true);
-      const label = groupNo ? groupName(groupNo) || '第' + groupNo + '組' : '未分組';
-      if (!window.confirm('將選取的 ' + ids.length + ' 人移到「' + label + '」？')) return;
+      const label = groupNo ? groupName(groupNo) || '第' + groupNo + '組' : '移出分組';
+      const offscreen = countOffscreen(selectedIds, currentVisible || []);
+      const confirmMsg = batchConfirmText(ids.length, offscreen, label);
+      if (!window.confirm(confirmMsg)) return;
       control.disabled = true;
       try {
         const data = await adminRequest('admin.batchGroup', { ids, groupNo });
@@ -589,11 +803,11 @@
       app.replaceChildren(screen);
       app.focus({ preventScroll: true });
       window.scrollTo(0, 0);
-      return panel;
+      return { panel, back };
     }
 
     function renderAdminEditor(member = null) {
-      const panel = adminPanel(member ? '編輯會員' : '新增會員');
+      const { panel, back: backBtn } = adminPanel(member ? '編輯會員' : '新增會員');
       const form = el('form');
       const fields = el('fieldset');
       const inputs = new Map();
@@ -618,14 +832,36 @@
         field.append(input);
         fields.append(field);
       }
+      const getSnapshot = () => Object.fromEntries([...inputs].map(([key, input]) => [key, input.value]));
       const actions = el('div', 'admin-toolbar');
       const save = el('button', 'btn', '儲存資料');
       save.type = 'submit';
-      actions.append(button('btn light', '取消', () => renderAdmin()), save);
+      let memberSaved = false;
+      const leaveMember = () => {
+        const orig = actions._origSnapshot;
+        if (!memberSaved && orig && hasFormChanged(orig, getSnapshot()) && !confirmLeave()) return false;
+        disarmUnload();
+        leaveGuard = null;
+        return true;
+      };
+      const cancelMember = () => { if (leaveMember()) renderAdmin(); };
+      leaveGuard = leaveMember;
+      actions.append(button('btn light', '取消', cancelMember), save);
       fields.append(actions);
       const status = adminStatus();
       form.append(status, fields);
       panel.append(form);
+      actions._origSnapshot = getSnapshot();
+      const freshBack = backBtn.cloneNode(true);
+      freshBack.addEventListener('click', () => cancelMember());
+      backBtn.replaceWith(freshBack);
+      let beUnload = null;
+      const armUnload = () => {
+        if (!beUnload) beUnload = e => { e.preventDefault(); e.returnValue = ''; };
+        window.addEventListener('beforeunload', beUnload);
+      };
+      const disarmUnload = () => { if (beUnload) { window.removeEventListener('beforeunload', beUnload); beUnload = null; } };
+      for (const input of inputs.values()) input.addEventListener('input', armUnload);
       form.addEventListener('submit', async event => {
         event.preventDefault();
         if (fields.disabled) return;
@@ -649,6 +885,8 @@
           }
           if (!data.ok) return adminMessage(status, adminError(data.reason), true);
           saved = true;
+          memberSaved = true;
+          disarmUnload();
           await refreshAfterAdminWrite(panel, status, '已儲存「' + record.name + '」。');
         } catch (err) {
           adminMessage(status, adminError(), true);
@@ -771,7 +1009,7 @@
           edit.setAttribute('aria-label', '編輯' + event.title);
           const next = inactive ? '上架' : '下架';
           const toggle = button(inactive ? '' : 'danger', next, () => {
-            if (!window.confirm('確定' + next + '「' + event.title + '」？')) return;
+            if (!window.confirm(eventToggleText(event, next, new Date()))) return;
             edit.disabled = true;
             toggle.disabled = true;
             saveEvent(section, status, 'admin.events.setStatus', { id: event.id, status: next }, '已' + next + '「' + event.title + '」。')
@@ -802,10 +1040,11 @@
     }
 
     function renderEventEditor(event = null) {
-      const panel = adminPanel(event ? '編輯活動' : '新增活動', '回活動管理', openEvents);
+      const { panel, back: backBtnEvent } = adminPanel(event ? '編輯活動' : '新增活動', '回活動管理', openEvents);
       const form = el('form');
       const fields = el('fieldset');
       const inputs = new Map();
+      const noticeHints = [];
       for (const [label, key] of EVENT_FIELDS) {
         if (key === 'id' && !event) continue;
         const field = el('label', 'admin-field', label + (key === 'title' ? '（必填）' : ''));
@@ -824,23 +1063,103 @@
         inputs.set(key, input);
         field.append(input);
         fields.append(field);
+        if (key === 'dateTime' || key === 'deadline') {
+          const pickField = el('label', 'admin-field date-pick', '選' + (key === 'dateTime' ? '活動時間' : '報名截止') + '（選了會填進上面那格，也可以直接打字）');
+          const picker = el('input');
+          picker.type = 'datetime-local';
+          picker.value = textToPicker(input.value);
+          picker.addEventListener('change', () => {
+            const text = pickerToText(picker.value);
+            if (!text) return;
+            input.value = text;
+            armEventUnload();
+          });
+          input.addEventListener('input', () => { picker.value = textToPicker(input.value); });
+          pickField.append(picker);
+          fields.append(pickField);
+        }
+        if (key === 'type') {
+          const pickField = el('label', 'admin-field date-pick', '選類型（選了會填進上面那格，也可以直接打字）');
+          const picker = el('select');
+          for (const value of ['自己打字', '公告']) picker.append(el('option', '', value));
+          // 只跟著上面那格走，不回頭改它；清空只在使用者自己從「公告」改回「自己打字」時做
+          const syncNotice = () => {
+            const notice = isNotice({ type: input.value });
+            picker.value = notice ? '公告' : '自己打字';
+            for (const hint of noticeHints) hint.hidden = !notice;
+          };
+          picker.addEventListener('change', () => {
+            input.value = picker.value === '公告' ? '公告' : '';
+            syncNotice();
+            armEventUnload();
+          });
+          input.addEventListener('input', syncNotice);
+          syncNotice();
+          pickField.append(picker);
+          fields.append(pickField);
+        }
+        const hintText = {
+          type: '公告會顯示在會員首頁，內容請不要放私人電話',
+          deadline: '公告的到期日填這格，要有年月日，當天結束後收起；過期後要從系統撤掉請按下架'
+        }[key];
+        if (hintText) {
+          const hint = el('p', 'notice-hint', hintText);
+          hint.hidden = !isNotice(event);
+          noticeHints.push(hint);
+          fields.append(hint);
+        }
       }
+      const getEventSnapshot = () => Object.fromEntries([...inputs].map(([key, input]) => [key, input.value]));
       const status = adminStatus();
       const actions = el('div', 'admin-toolbar');
       const save = el('button', 'btn', '儲存資料');
       save.type = 'submit';
-      actions.append(button('btn light', '取消', () => openEvents()), save);
+      let eventSaved = false;
+      let beUnloadEvent = null;
+      const armEventUnload = () => {
+        if (!beUnloadEvent) beUnloadEvent = e => { e.preventDefault(); e.returnValue = ''; };
+        window.addEventListener('beforeunload', beUnloadEvent);
+      };
+      const disarmEventUnload = () => { if (beUnloadEvent) { window.removeEventListener('beforeunload', beUnloadEvent); beUnloadEvent = null; } };
+      const leaveEvent = () => {
+        const orig = actions._origSnapshot;
+        if (!eventSaved && orig && hasFormChanged(orig, getEventSnapshot()) && !confirmLeave()) return false;
+        disarmEventUnload();
+        leaveGuard = null;
+        return true;
+      };
+      const cancelEvent = () => { if (leaveEvent()) openEvents(); };
+      leaveGuard = leaveEvent;
+      actions.append(button('btn light', '取消', cancelEvent), save);
       fields.append(actions);
       form.append(status, fields);
       panel.append(form);
+      actions._origSnapshot = getEventSnapshot();
+      const freshBackEvent = backBtnEvent.cloneNode(true);
+      freshBackEvent.addEventListener('click', () => cancelEvent());
+      backBtnEvent.replaceWith(freshBackEvent);
+      for (const input of inputs.values()) input.addEventListener('input', armEventUnload);
 
       form.addEventListener('submit', async submit => {
         submit.preventDefault();
         if (fields.disabled) return;
         const record = Object.fromEntries([...inputs].map(([key, input]) => [key, input.value.trim()]));
+        const hiddenReason = noticeHiddenReason(record, new Date());
+        if (hiddenReason) {
+          const goOn = await askConfirm('這則公告不會出現在會員首頁，確定要這樣存嗎？', [hiddenReason], '回去修改', '照樣儲存');
+          if (!goOn) return inputs.get('deadline').focus();
+        }
+        if (!isNotice(record) && isDeadlineAfterEvent(record.deadline, record.dateTime)) {
+          const goOn = await askConfirm('報名截止晚於活動時間，確定要這樣存嗎？',
+            ['活動時間：' + record.dateTime, '報名截止：' + record.deadline], '回去修改', '照樣儲存');
+          if (!goOn) return inputs.get('deadline').focus();
+        }
         fields.disabled = true;
         try {
-          await saveEvent(panel, status, 'admin.events.upsert', { event: record }, '已儲存「' + record.title + '」。');
+          const ok = await saveEvent(panel, status, 'admin.events.upsert', { event: record }, '已儲存「' + record.title + '」。');
+          if (ok) { eventSaved = true; disarmEventUnload(); }
+        } catch {
+          // saveEvent handles its own errors
         } finally {
           fields.disabled = false;
         }
@@ -851,13 +1170,15 @@
       adminMessage(status, '正在儲存…');
       try {
         const data = await adminRequest(action, fields);
-        if (!origin.isConnected) return;
-        if (!data.ok) return adminMessage(status, adminError(data.reason), true);
+        if (!origin.isConnected) return false;
+        if (!data.ok) { adminMessage(status, adminError(data.reason), true); return false; }
         await openEvents(message);
         app.focus({ preventScroll: true });
         window.scrollTo(0, 0);
+        return true;
       } catch {
         if (origin.isConnected) adminMessage(status, adminError(), true);
+        return false;
       }
     }
 
@@ -892,7 +1213,7 @@
     }
 
     function renderAdminImport() {
-      const panel = adminPanel('CSV 匯入');
+      const { panel } = adminPanel('CSV 匯入');
       const field = el('label', 'admin-field', '選擇 CSV 檔案');
       const file = el('input');
       file.type = 'file';
@@ -1007,6 +1328,23 @@
       const { terms, roles } = officerData;
       const memberList = adminMembers.filter(m => m.status === '啟用');
       let currentTermNo = officerData.termNo;
+      let officerDirty = false;
+      let officerBeUnload = null;
+      const armOfficerUnload = () => {
+        officerDirty = true;
+        if (!officerBeUnload) officerBeUnload = e => { e.preventDefault(); e.returnValue = ''; };
+        window.addEventListener('beforeunload', officerBeUnload);
+      };
+      const disarmOfficerUnload = () => {
+        officerDirty = false;
+        if (officerBeUnload) { window.removeEventListener('beforeunload', officerBeUnload); officerBeUnload = null; }
+      };
+      leaveGuard = () => {
+        if (officerDirty && !confirmLeave()) return false;
+        disarmOfficerUnload();
+        leaveGuard = null;
+        return true;
+      };
 
       // 原本有人的列（停用會員、或會員清單沒有他）補一個選項，值保留原會員編號，不讓下拉變空。
       function ensureMemberOption(select, id, name, company, inactive) {
@@ -1035,6 +1373,11 @@
         if (!terms.length) termSelect.append(new Option('尚無屆別', ''));
         termSelect.value = String(currentTermNo ?? '');
         termSelect.addEventListener('change', async () => {
+          if (officerDirty && !confirmLeave()) {
+            termSelect.value = String(currentTermNo ?? '');
+            return;
+          }
+          disarmOfficerUnload();
           const selectedNo = Number(termSelect.value) || null;
           termSelect.disabled = true;
           try {
@@ -1060,10 +1403,13 @@
         });
 
         const newTermBtn = button('btn light', '開新一屆', async () => {
+          if (officerDirty && !confirmLeave()) return;
           const yearLabel = window.prompt('新一屆年份標籤（例：2025）：', String(new Date().getFullYear()));
           if (yearLabel === null) return;
           const startDate = window.prompt('起始日期（例：2025-01-01）：', '');
           if (startDate === null) return;
+          if (!await askConfirm('確認開新一屆', newTermConfirmLines(terms, startDate, new Date()), '取消', '確認建立並切換')) return;
+          disarmOfficerUnload();
           newTermBtn.disabled = true;
           try {
             const data = await adminRequest('admin.terms.new', { yearLabel: yearLabel.trim(), startDate: startDate.trim() });
@@ -1075,10 +1421,13 @@
             newTermBtn.disabled = false;
           }
         });
-        termBar.append(termSelect, newTermBtn);
+        const selectedTerm = terms.find(t => t.termNo === currentTermNo);
+        const termLocked = currentTermLocked(selectedTerm);
+        termBar.append(termSelect);
+        if (termLocked) termBar.append(el('span', 'admin-badge', '現任'));
+        termBar.append(newTermBtn);
         section.append(termBar);
 
-        const selectedTerm = terms.find(t => t.termNo === currentTermNo);
         const termOfficers = officerData.officers || []; // list API 已按 termNo 過濾；切屆後讀最新
 
         // 職位行
@@ -1223,22 +1572,15 @@
           form._groupsSection = groupsSection;
         }
 
-        // 是否設為現任
-        const isCurrentLabel = el('label', 'officer-current-field', '');
+        // 現任屆只寫說明、沒有切換動作；其他屆才給「切換為現任」，隨儲存生效。
         const isCurrentCheck = el('input');
         isCurrentCheck.type = 'checkbox';
-        const termLocked = currentTermLocked(selectedTerm);
-        isCurrentCheck.checked = termLocked;
-        isCurrentCheck.disabled = termLocked;
-        isCurrentCheck.setAttribute('aria-label', '設為現任屆');
-        isCurrentLabel.prepend(isCurrentCheck, document.createTextNode(' 設為現任屆'));
-        form.append(isCurrentLabel);
         if (termLocked) {
-          isCurrentLabel.classList.add('locked');
-          const hint = el('p', 'officer-current-hint', '要換現任屆，請到另一屆勾選');
-          hint.id = 'officerCurrentHint';
-          isCurrentCheck.setAttribute('aria-describedby', hint.id);
-          form.append(hint);
+          form.append(el('p', 'officer-current-hint', '這一屆是現任。要換現任屆，請到另一屆勾選「切換為現任」'));
+        } else {
+          const isCurrentLabel = el('label', 'officer-current-field');
+          isCurrentLabel.append(isCurrentCheck, document.createTextNode('切換為現任（按「儲存幹部資料」後生效）'));
+          form.append(isCurrentLabel);
         }
 
         const saveBtn = el('button', 'btn', '儲存幹部資料');
@@ -1247,6 +1589,10 @@
         const toolbar2 = el('div', 'admin-toolbar');
         toolbar2.append(saveBtn);
         form.append(formStatus, toolbar2);
+
+        const armIfNotTermSelect = e => { if (e.target !== termSelect) armOfficerUnload(); };
+        form.addEventListener('input', armIfNotTermSelect);
+        form.addEventListener('change', armIfNotTermSelect);
 
         form.addEventListener('submit', async event => {
           event.preventDefault();
@@ -1285,6 +1631,7 @@
               }
               return;
             }
+            disarmOfficerUnload();
             await openOfficers('已儲存第' + (data.termNo ?? currentTermNo) + '屆幹部。');
           } catch {
             adminMessage(formStatus, adminError(), true);
@@ -1331,7 +1678,7 @@
 
     function endSession(message = '') {
       if (session) {
-        try { localStorage.removeItem('steel-directory:v1:admin'); } catch { /* 儲存空間可能不可用 */ }
+        try { localStorage.removeItem('steel-directory-test:v1:admin'); } catch { /* 儲存空間可能不可用 */ }
       }
       saveSession(null);
       adminMembers = [];
@@ -1506,72 +1853,140 @@
         adminMessage(status, '');
         const VIEWS_LIMIT = 200;
         const views = data.views || [];
-        // 7 天統計：每位查閱者看了幾張（次數多到少，前 20 名）
-        const sevenDaysAgo = Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60;
-        const countMap = new Map();
-        const nameMap = new Map();
-        for (const v of views) {
-          if (v.ts >= sevenDaysAgo) {
-            countMap.set(v.viewer_id, (countMap.get(v.viewer_id) || 0) + 1);
-            if (v.viewer_name) nameMap.set(v.viewer_id, v.viewer_name);
-          }
-        }
-        const topViewers = [...countMap.entries()]
-          .sort((a, b) => b[1] - a[1]).slice(0, 20);
-        const showAbove = shouldShowViewsAbove(views, VIEWS_LIMIT, sevenDaysAgo);
-        if (topViewers.length) {
+        // 統計表、下拉、明細共用同一份名稱對照，同一個人在各處的序號標記一致。
+        const viewerLabels = viewPersonLabels([...views, ...(Array.isArray(data.weekStats) ? data.weekStats : [])]
+          .map(r => ({ id: r.viewer_id, name: r.viewer_name })));
+        const targetLabels = viewPersonLabels(views.map(v => ({ id: v.target_id, name: v.target_name })));
+
+        // 7 天統計：優先用後端 weekStats；沒有就退回前端自算
+        if (Array.isArray(data.weekStats)) {
           const statsSection = el('section', 'section');
           const statsTitle = el('div', 'section-heading');
-          const totalViews7d = [...countMap.values()].reduce((s, n) => s + n, 0);
-          const statsTitleText = '最近 7 天查閱統計：' + totalViews7d + (showAbove ? ' 次以上' : ' 次');
-          statsTitle.append(el('h2', '', statsTitleText));
-          if (showAbove) {
-            statsTitle.append(el('p', 'admin-hint', '只統計最近 ' + VIEWS_LIMIT + ' 筆，較早的未計入'));
-          }
+          statsTitle.append(el('h2', '', '最近 7 天查閱統計：' + viewCountText(data.weekTotal) + ' 次'));
+          statsTitle.append(el('p', 'admin-hint', '統計範圍：最近 7 天全部紀錄（下表僅顯示前 20 名）'));
           statsTitle.append(el('p', 'admin-hint', '同一人十分鐘內重開同一張名片只算一次；次數是開名片的紀錄，不代表撥號或成交。'));
           const { wrap: statsWrap, body: statsBody } = adminTable(['查閱者', '已看幾張'], '最近 7 天查閱統計');
-          for (const [viewerId, count] of topViewers) {
+          if (data.weekStats.length) {
+            for (const r of data.weekStats) {
+              const row = el('tr');
+              const nameCell = el('td');
+              nameCell.append(el('strong', '', viewerLabels.get(viewPersonKey(r.viewer_id, r.viewer_name))));
+              const countCell = el('td');
+              countCell.textContent = viewCountText(r.count);
+              row.append(nameCell, countCell);
+              statsBody.append(row);
+            }
+          } else {
             const row = el('tr');
-            const nameCell = el('td');
-            const name = nameMap.get(viewerId) || '';
-            nameCell.append(el('strong', '', name || viewerId));
-            if (name) nameCell.append(el('small', '', viewerId));
-            const countCell = el('td');
-            countCell.textContent = count;
-            row.append(nameCell, countCell);
+            const cell = el('td');
+            cell.colSpan = 2;
+            cell.textContent = '最近 7 天尚無查閱紀錄。';
+            row.append(cell);
             statsBody.append(row);
           }
           statsSection.append(statsTitle, statsWrap);
           section.append(statsSection);
+        } else {
+          // 舊後端退回前端自算
+          const sevenDaysAgo = Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60;
+          const countMap = new Map();
+          for (const v of views) {
+            if (v.ts >= sevenDaysAgo) {
+              const key = viewPersonKey(v.viewer_id, v.viewer_name);
+              countMap.set(key, (countMap.get(key) || 0) + 1);
+            }
+          }
+          const topViewers = [...countMap.entries()]
+            .sort((a, b) => b[1] - a[1]).slice(0, 20);
+          const showAbove = shouldShowViewsAbove(views, VIEWS_LIMIT, sevenDaysAgo);
+          if (topViewers.length) {
+            const statsSection = el('section', 'section');
+            const statsTitle = el('div', 'section-heading');
+            const totalViews7d = [...countMap.values()].reduce((s, n) => s + n, 0);
+            const statsTitleText = '最近 7 天查閱統計：' + totalViews7d + (showAbove ? ' 次以上' : ' 次');
+            statsTitle.append(el('h2', '', statsTitleText));
+            if (showAbove) {
+              statsTitle.append(el('p', 'admin-hint', '只統計最近 ' + VIEWS_LIMIT + ' 筆，較早的未計入'));
+            }
+            statsTitle.append(el('p', 'admin-hint', '同一人十分鐘內重開同一張名片只算一次；次數是開名片的紀錄，不代表撥號或成交。'));
+            const { wrap: statsWrap, body: statsBody } = adminTable(['查閱者', '已看幾張'], '最近 7 天查閱統計');
+            for (const [viewerKey, count] of topViewers) {
+              const row = el('tr');
+              const nameCell = el('td');
+              nameCell.append(el('strong', '', viewerLabels.get(viewerKey)));
+              const countCell = el('td');
+              countCell.textContent = count;
+              row.append(nameCell, countCell);
+              statsBody.append(row);
+            }
+            statsSection.append(statsTitle, statsWrap);
+            section.append(statsSection);
+          }
         }
-        // 瀏覽紀錄表格
-        const logsTitle = el('div', 'section-heading');
-        logsTitle.append(el('h2', '', '瀏覽紀錄（最近 ' + views.length + ' 筆）'));
-        const { wrap, body } = adminTable(['時間（台灣）', '查閱者', '看了誰'], '瀏覽紀錄表格');
-        for (const v of views) {
-          const row = el('tr');
-          const tsCell = el('td');
-          const twTime = new Date(v.ts * 1000).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
-          tsCell.textContent = twTime;
-          const viewerCell = el('td');
-          viewerCell.append(el('strong', '', v.viewer_name || v.viewer_id));
-          if (v.viewer_name) viewerCell.append(el('small', '', v.viewer_id));
-          const targetCell = el('td');
-          targetCell.append(el('strong', '', v.target_name || v.target_id));
-          if (v.target_name) targetCell.append(el('small', '', v.target_id));
-          row.append(tsCell, viewerCell, targetCell);
-          body.append(row);
-        }
-        if (!views.length) {
-          const row = el('tr');
-          const cell = el('td');
-          cell.colSpan = 3;
-          cell.textContent = '尚無瀏覽紀錄。';
-          row.append(cell);
-          body.append(row);
-        }
+
+        // 瀏覽紀錄表格：加查閱者／被看的人篩選
+        const filterOpts = buildViewsFilterOptions(views, viewerLabels, targetLabels);
         const logsSection = el('section', 'section');
-        logsSection.append(logsTitle, wrap);
+        const logsTitle = el('div', 'section-heading');
+        logsTitle.append(el('h2', '', views.length >= VIEWS_LIMIT
+          ? '瀏覽紀錄（最新 ' + VIEWS_LIMIT + ' 筆）'
+          : '瀏覽紀錄（最近 ' + views.length + ' 筆）'));
+        logsSection.append(logsTitle);
+
+        // 篩選列
+        const filterBar = el('div', 'filter-bar');
+        // 選項的值用流水號，不把識別碼寫進 DOM；選了再換回內部鍵。
+        const viewerSel = el('select');
+        viewerSel.append(new Option('查閱者：全部', ''));
+        filterOpts.viewers.forEach(({ label }, i) => viewerSel.append(new Option(label, String(i))));
+        const targetSel = el('select');
+        targetSel.append(new Option('看了誰：全部', ''));
+        filterOpts.targets.forEach(({ label }, i) => targetSel.append(new Option(label, String(i))));
+        const clearBtn = button('btn light', '清除條件', () => {
+          viewerSel.value = '';
+          targetSel.value = '';
+          renderLogsTable();
+        });
+        filterBar.append(viewerSel, targetSel, clearBtn);
+        logsSection.append(filterBar);
+
+        const tableContainer = el('div');
+        logsSection.append(tableContainer);
+
+        function renderLogsTable() {
+          const viewerFilter = filterOpts.viewers[viewerSel.value]?.key || '';
+          const targetFilter = filterOpts.targets[targetSel.value]?.key || '';
+          const filtered = filterViewRecords(views, viewerFilter, targetFilter);
+          const { wrap, body } = adminTable(['時間（台灣）', '查閱者', '看了誰'], '瀏覽紀錄表格');
+          if (filtered.length) {
+            for (const v of filtered) {
+              const row = el('tr');
+              const tsCell = el('td');
+              const twTime = new Date(v.ts * 1000).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
+              tsCell.textContent = twTime;
+              const viewerCell = el('td');
+              viewerCell.append(el('strong', '', viewerLabels.get(viewPersonKey(v.viewer_id, v.viewer_name))));
+              const targetCell = el('td');
+              targetCell.append(el('strong', '', targetLabels.get(viewPersonKey(v.target_id, v.target_name))));
+              row.append(tsCell, viewerCell, targetCell);
+              body.append(row);
+            }
+          } else {
+            const row = el('tr');
+            const cell = el('td');
+            cell.colSpan = 3;
+            cell.textContent = filtered.length === 0 && (viewerFilter || targetFilter)
+              ? '這個條件沒有紀錄'
+              : '尚無瀏覽紀錄。';
+            row.append(cell);
+            body.append(row);
+          }
+          tableContainer.replaceChildren(wrap);
+        }
+
+        viewerSel.addEventListener('change', renderLogsTable);
+        targetSel.addEventListener('change', renderLogsTable);
+        renderLogsTable();
         section.append(logsSection);
       } catch (err) {
         if (!section.isConnected) return;
@@ -1580,10 +1995,10 @@
       }
     }
 
-    memberTab.addEventListener('click', openAdmin);
-    eventTab.addEventListener('click', () => openEvents());
-    officerTab.addEventListener('click', () => openOfficers());
-    viewsTab.addEventListener('click', () => openViews());
+    memberTab.addEventListener('click', () => { if (canLeave()) openAdmin(); });
+    eventTab.addEventListener('click', () => { if (canLeave()) openEvents(); });
+    officerTab.addEventListener('click', () => { if (canLeave()) openOfficers(); });
+    viewsTab.addEventListener('click', () => { if (canLeave()) openViews(); });
 
     let stored;
     try { stored = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch { /* 儲存內容無法讀取 */ }

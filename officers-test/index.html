@@ -113,6 +113,24 @@
     .active-filters:empty{display:none}
     .active-filter{min-height:44px;max-width:100%;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#e8f0f7;color:var(--navy2);font-size:14px;text-align:left;overflow-wrap:anywhere}
     .empty .clear-group{margin-top:14px}
+    /* 16 名片產品標籤可點 */
+    button.product-tag{min-height:44px;padding:5px 12px;text-align:left;overflow-wrap:anywhere;border:1px solid #ffffff40}
+    button.product-tag svg{width:15px;height:15px;margin-right:6px}
+    .product-hint{margin-top:16px;margin-bottom:8px;font-size:13px;color:#c4d2dd}
+    /* 17 我的最愛／最近看過 */
+    .member-profile .star-toggle{position:absolute;right:10px;top:13px;width:44px;height:44px;display:grid;place-items:center;border-radius:8px;background:transparent;color:#c4d2dd}
+    .member-profile .star-toggle[aria-pressed="true"]{color:#ffc247}
+    .star-toggle[aria-pressed="true"] svg{fill:currentColor}
+    .member-profile .star-toggle~.eyebrow{right:60px}
+    .saved-entries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+    .saved-entry{min-height:48px;padding:8px 10px;border-radius:9px;border:1px solid #ccd7df;background:white;color:var(--navy);font-size:15px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:6px}
+    .saved-entry svg{width:18px;height:18px}
+    .saved-entry[aria-pressed="true"]{background:var(--navy);color:white;border-color:var(--navy)}
+    .saved-tools{margin:12px 20px 0;padding:6px 14px 12px}
+    .saved-tools-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+    .remember-label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;font-weight:650}
+    .remember-label input{width:22px;height:22px;flex:0 0 auto;margin:0;accent-color:var(--orange)}
+    .saved-hint{font-size:13px;color:var(--muted)}
     .results-header{padding:14px 20px 12px;display:flex;justify-content:space-between;align-items:center;font-size:14px}
     .results-header strong{color:var(--orange)}
     .empty{padding:32px 22px;text-align:center}
@@ -168,6 +186,13 @@
     .results-list{padding:0 20px}
     .notice strong{display:block;margin-bottom:3px;color:var(--navy);font-size:18px}
     .events-list{padding:0 20px;display:grid;gap:17px}
+    /* 23 首頁置頂公告 */
+    .home-notice{display:flex;align-items:flex-start;gap:11px;width:calc(100% - 40px);margin:18px 20px 0;padding:14px 16px;text-align:left;color:var(--navy);border-left:4px solid var(--orange)}
+    .home-notice>svg{width:19px;height:19px;margin-top:3px;color:var(--muted)}
+    .home-notice>svg:first-child{color:var(--orange)}
+    .home-notice-text{flex:1;min-width:0;overflow-wrap:anywhere}
+    .home-notice-title{display:block;font-size:17px;font-weight:750}
+    .home-notice-summary{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:3px;color:var(--muted);font-size:14px}
     .event-card{overflow:hidden;overflow-wrap:anywhere}
     .event-cover{min-height:98px;padding:16px;background:#e8edf1;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:center}
     .event-card:first-child .event-cover{background:var(--navy);color:white;border-color:var(--navy)}
@@ -290,6 +315,7 @@
       clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
       menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
       close:'<path d="m6 6 12 12M18 6 6 18"/>',
+      star:'<path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L3 9.7l6.2-.9Z"/>',
       more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     };
 
@@ -372,8 +398,8 @@
     const refreshStatus = document.getElementById('refreshStatus');
     const menuButton = document.getElementById('menuButton');
     const groupMenu = document.getElementById('groupMenu');
-    const SESSION_KEY = 'steel-directory-admin';
-    const CACHE_PREFIX = 'steel-directory:v1:';
+    const SESSION_KEY = 'steel-directory-test-admin';
+    const CACHE_PREFIX = 'steel-directory-test:v1:';
     const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
     const VERSION = '1.0.0';
     let members = [];
@@ -386,6 +412,8 @@
     let categories = [];
     let currentView = 'home';
     let query = '';
+    // 20 群組「/找 關鍵字」帶進來的搜尋字：LIFF 初始化前讀一次，第一次畫名單時用掉
+    let initialSearch = searchFromUrl(location.search);
     let category = '';
     let activeAccess = null;
     let accessTimer;
@@ -397,6 +425,12 @@
     let _listScrollY = 0;
     let _listMemberId = '';
     let _restoreScrollOnNextFind = false;
+    // 17 我的最愛／最近看過：只記會員編號。savedView＝''、'favorites'、'recent'
+    let savedView = '';
+    let saved = { favorites: [], recent: [] };
+    let savedKey = '';
+    let savedRemember = false;
+    let savedProblem = '';
 
     const MEMBER_FIELDS = [
       ['會員編號', 'id'], ['姓名', 'name'], ['職稱', 'title'], ['公司', 'company'],
@@ -497,10 +531,17 @@
       return node;
     }
 
-    function productTags(products) {
+    // onPick 有給（名片頁）標籤就是按鈕；清單卡片本身已是按鈕，裡面維持純文字
+    function productTags(products, onPick) {
       const tags = el('span', 'tags');
       for (const product of products.split(/[,，、;；\r\n]+/)) {
-        if (product.trim()) tags.append(el('span', 'tag', product.trim()));
+        const text = product.trim();
+        if (!text) continue;
+        if (!onPick) { tags.append(el('span', 'tag', text)); continue; }
+        const tag = button('tag product-tag', text, () => onPick(text));
+        tag.setAttribute('aria-label', '用「' + text + '」找其他廠商');
+        tag.prepend(icon('search'));
+        tags.append(tag);
       }
       return tags;
     }
@@ -589,6 +630,7 @@
     function openGroup(no) {
       query = '';
       category = '';
+      savedView = '';
       groupFilter = no;
       if (currentView === 'find') {
         history.replaceState({ ...history.state, view: 'find' }, '');
@@ -619,6 +661,7 @@
         searchForm('', value => openSearch(value))
       );
       app.replaceChildren(hero);
+      updateHomeNotice();
 
       if (categories.length) {
         const section = homeSection('依需求找夥伴', '全部分類');
@@ -649,43 +692,128 @@
       return box;
     }
 
+    // 與 admin.html 的 parseDateText 逐字相同（有測試）：回 { day: 'YYYY/MM/DD', time } 或 null。
+    function parseDateText(text) {
+      const match = String(text ?? '').trim().match(
+        /^(\d{4})\s*[./年-]\s*(\d{1,2})\s*[./月-]\s*(\d{1,2})((?:[\sT日]|[（(](?:星期|週|周)?[一二三四五六日天][）)])*)(?:(\d{1,2})[:：](\d{2})(?:\s*[-–—~～至]\s*\d{1,2}[:：]\d{2})?)?$/);
+      if (!match) return null;
+      const [year, month, date] = match.slice(1, 4).map(Number);
+      const [gap, hour, minute] = [match[4], match[5], match[6]];
+      if (month < 1 || month > 12 || date < 1 || date > new Date(year, month, 0).getDate()) return null;
+      if (hour && (!gap || hour > 23 || minute > 59)) return null;
+      const pad = value => String(value).padStart(2, '0');
+      return { day: [match[1], pad(month), pad(date)].join('/'), time: hour ? pad(hour) + ':' + minute : '' };
+    }
+
+    // 類型是「公告」的活動不進活動清單，改在會員首頁置頂。index.html 與 admin.html 各一份，內容要相同（有測試）。
+    function isNotice(event) {
+      return String(event?.type ?? '').trim() === '公告';
+    }
+
+    // 台北時間的今天，YYYY/MM/DD；跟這台裝置的時區無關。
+    function taipeiDay(now) {
+      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(now).map(part => [part.type, part.value]));
+      return [parts.year, parts.month, parts.day].join('/');
+    }
+
+    // 會員端資料只有上架的、不帶狀態欄；有帶狀態時必須是「上架」。
+    function isListed(event) {
+      return event?.status === undefined || String(event.status).trim() === '上架';
+    }
+
+    // 首頁要露出的那一則：公告、上架、到期日（報名截止欄）還沒過，照原排序取第一則；沒有就 null。
+    // 只比日期字串，到期日當天整天都算有效。
+    function pickNotice(events, now) {
+      const today = taipeiDay(now);
+      return (events || []).find(event => isNotice(event) && isListed(event) &&
+        (parseDateText(event.deadline)?.day ?? '') >= today) || null;
+    }
+
+    // 指定編號的那一則還有效才回傳；不會換成別則。
+    function validNotice(id) {
+      return pickNotice(events.filter(event => event.id === id), new Date());
+    }
+
+    // 只換首頁的公告那一塊，不動搜尋框；同一則還在就不重畫，沒有公告就不留元素。
+    function updateHomeNotice() {
+      const old = app.querySelector('.home-notice');
+      const notice = pickNotice(events, new Date());
+      if (old && notice && old.dataset.noticeId === notice.id) return;
+      old?.remove();
+      if (!notice) return;
+      const card = button('card home-notice', undefined, () => openNotice(notice.id));
+      card.dataset.noticeId = notice.id;
+      const text = el('span', 'home-notice-text');
+      text.append(el('span', 'home-notice-title', notice.title));
+      if (notice.description) text.append(el('span', 'home-notice-summary', notice.description));
+      card.append(icon('info'), text, icon('chevron'));
+      app.querySelector('.hero').after(card);
+    }
+
+    function openNotice(id) {
+      if (!validNotice(id)) return updateHomeNotice();
+      history.pushState({ view: 'notice', noticeId: id }, '');
+      renderPage(history.state, true);
+    }
+
+    // 活動清單與公告全文共用的卡片
+    function eventCard(event) {
+      const card = el('article', 'card event-card');
+      const cover = el('div', 'event-cover');
+      const date = event.dateTime.match(/^(?:\d{4}[./-]|\d{4}年\s*)?(\d{1,2})\s*(?:[./-]|月)\s*(\d{1,2})(?!\d)/);
+      if (date && +date[1] >= 1 && +date[1] <= 12 && +date[2] >= 1 && +date[2] <= 31) {
+        const badge = el('div', 'event-date', Number(date[1]) + ' 月');
+        badge.setAttribute('aria-hidden', 'true');
+        badge.append(el('strong', '', date[2].padStart(2, '0')));
+        cover.append(badge);
+      }
+      const identity = el('div');
+      if (event.type) identity.append(el('p', 'event-type', event.type));
+      identity.append(el('h2', '', event.title));
+      cover.append(identity);
+      const body = el('div', 'event-body');
+      if (event.description) body.append(el('p', 'event-description', event.description));
+      for (const [glyph, value] of [['clock', event.dateTime], ['pin', event.place]]) {
+        if (!value) continue;
+        const row = el('p', 'event-meta');
+        row.append(icon(glyph), el('span', '', value));
+        body.append(row);
+      }
+      const notice = isNotice(event); // 公告沒有報名：不列名額，截止欄當到期日，只寫到日期
+      if (event.deadline || (event.capacity && !notice)) {
+        const details = el('div', 'event-details');
+        if (event.deadline) {
+          details.append(el('p', 'event-meta', notice
+            ? '公告到期日 ' + (parseDateText(event.deadline)?.day ?? event.deadline)
+            : '報名截止 ' + event.deadline));
+        }
+        if (event.capacity && !notice) details.append(el('p', 'event-meta', '名額 ' + event.capacity + ' 人'));
+        body.append(details);
+      }
+      card.append(cover);
+      if (body.childElementCount) card.append(body);
+      return card;
+    }
+
+    function renderNotice(notice) {
+      const heading = el('div', 'page-title');
+      const back = button('back-link', '回首頁', () => history.back());
+      back.prepend(icon('back'));
+      heading.append(back, el('h1', '', '公告'));
+      const list = el('div', 'events-list');
+      list.append(eventCard(notice));
+      app.replaceChildren(heading, list);
+    }
+
     function renderEvents() {
       const heading = el('div', 'page-title');
       heading.append(el('h1', '', '活動'));
       const list = el('div', 'events-list');
-      for (const event of events) {
-        const card = el('article', 'card event-card');
-        const cover = el('div', 'event-cover');
-        const date = event.dateTime.match(/^(?:\d{4}[./-]|\d{4}年\s*)?(\d{1,2})\s*(?:[./-]|月)\s*(\d{1,2})(?!\d)/);
-        if (date && +date[1] >= 1 && +date[1] <= 12 && +date[2] >= 1 && +date[2] <= 31) {
-          const badge = el('div', 'event-date', Number(date[1]) + ' 月');
-          badge.setAttribute('aria-hidden', 'true');
-          badge.append(el('strong', '', date[2].padStart(2, '0')));
-          cover.append(badge);
-        }
-        const identity = el('div');
-        if (event.type) identity.append(el('p', 'event-type', event.type));
-        identity.append(el('h2', '', event.title));
-        cover.append(identity);
-        const body = el('div', 'event-body');
-        if (event.description) body.append(el('p', 'event-description', event.description));
-        for (const [glyph, value] of [['clock', event.dateTime], ['pin', event.place]]) {
-          if (!value) continue;
-          const row = el('p', 'event-meta');
-          row.append(icon(glyph), el('span', '', value));
-          body.append(row);
-        }
-        if (event.deadline || event.capacity) {
-          const details = el('div', 'event-details');
-          if (event.deadline) details.append(el('p', 'event-meta', '報名截止 ' + event.deadline));
-          if (event.capacity) details.append(el('p', 'event-meta', '名額 ' + event.capacity + ' 人'));
-          body.append(details);
-        }
-        card.append(cover);
-        if (body.childElementCount) card.append(body);
-        list.append(card);
-      }
-      if (!events.length) list.append(emptyState('目前沒有活動', 'calendar'));
+      const listed = events.filter(event => !isNotice(event));
+      for (const event of listed) list.append(eventCard(event));
+      if (!listed.length) list.append(emptyState('目前沒有活動', 'calendar'));
       app.replaceChildren(heading, list);
     }
 
@@ -858,6 +986,153 @@
       return next;
     }
 
+    // 20 讀網址的搜尋字：純函式。先看 q，沒有再看 LIFF 轉址前的 liff.state 裡的 q；各只解一層
+    // 清理規則與 worker/src/index.js 的 parseFindCommand 相同，改一邊要改兩邊
+    function searchFromUrl(search) {
+      const read = text => (new URLSearchParams(text).get('q') ?? '')
+        .replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, '').trim()
+        .slice(0, 30).replace(/\p{Cs}/gu, '').trim();
+      const source = String(search ?? '');
+      const state = (new URLSearchParams(source).get('liff.state') ?? '').split('#')[0];
+      const at = state.indexOf('?');
+      return read(source) || (at < 0 ? '' : read(state.slice(at + 1)));
+    }
+
+    // 16 搜尋字串統一：純函式。全形英數標點轉半形、英文小寫、去頭尾空白，中間的空白（含全形、連打）算一個
+    function normalizeSearch(value) {
+      return String(value ?? '')
+        .replace(/[\uFF01-\uFF5E]/g, char => String.fromCharCode(char.charCodeAt(0) - 0xFEE0))
+        .toLowerCase().replace(/\s+/g, ' ').trim();
+    }
+
+    // 拿掉公司名尾端的「股份有限公司／工業…」。剩不到兩個字就回空字串，免得「工業」「大公司」配到一堆人
+    function stripCompanySuffix(text) {
+      const core = text.replace(/(?:\s*(?:股份有限公司|\(股\)公司|有限公司|公司|企業社|工業|實業))+$/, '').trim();
+      return Array.from(core).length >= 2 ? core : '';
+    }
+
+    // keyword 是 normalize 過的關鍵字；尾詞可有可無只用在公司名，其他欄位照字面比對
+    function matchesKeyword(member, keyword, normalize, strip) {
+      if (!keyword) return true;
+      if ([member.products, member.company, member.name, member.title, member.companyTitle]
+        .some(value => normalize(value).includes(keyword))) return true;
+      const core = strip(keyword);
+      return Boolean(core) && normalize(member.company).includes(core);
+    }
+
+    // 17 最近看過：新的在前、同一人不重複、最多 limit 張
+    function addRecent(ids, id, limit = 10) {
+      if (!id) return ids.slice(0, limit);
+      return [id, ...ids.filter(item => item !== id)].slice(0, limit);
+    }
+
+    function toggleFavorite(ids, id) {
+      if (!id) return ids.slice();
+      return ids.includes(id) ? ids.filter(item => item !== id) : [id, ...ids];
+    }
+
+    // 拿會員編號對當下名單，回名單裡的位置；名單裡沒有的直接略過
+    function savedIndexes(ids, list) {
+      return ids.map(id => list.findIndex(member => member.id === id)).filter(index => index >= 0);
+    }
+
+    // 登入者身分（LINE 使用者編號的雜湊）沒有就回空字串＝不准寫進手機
+    function savedStorageKey(owner) {
+      return owner ? 'steel-directory-test:saved:v1:' + owner : '';
+    }
+
+    // 手機裡讀回來的內容只收會員編號字串；讀不懂當沒有
+    function parseSaved(text, limit = 10) {
+      let data = null;
+      try { data = JSON.parse(text); } catch { /* 內容壞掉當沒有 */ }
+      const ids = value => Array.isArray(value) ? [...new Set(value.filter(id => typeof id === 'string' && id))] : [];
+      return { favorites: ids(data?.favorites), recent: ids(data?.recent).slice(0, limit) };
+    }
+
+    function savedEmptyText(view, count) {
+      if (count) return view === 'favorites' ? '收藏的會員目前不在名單裡' : '最近看過的會員目前不在名單裡';
+      return view === 'favorites' ? '還沒有收藏，名片右上角點星號就會出現在這裡' : '還沒有看過名片，看過的會出現在這裡';
+    }
+
+    // 換人登入就丟掉上一位的，改讀這位自己存在手機的；同一位重新載入則保留這次開啟的紀錄
+    function loadSaved(owner) {
+      const key = savedStorageKey(owner);
+      if (key && key === savedKey) { syncSaved(); return; }
+      savedKey = key;
+      saved = { favorites: [], recent: [] };
+      savedRemember = false;
+      reportSaved('');
+      if (!key) return;
+      try {
+        const text = localStorage.getItem(key);
+        if (text === null) return;
+        saved = parseSaved(text);
+        savedRemember = true;
+      } catch { /* 儲存空間可能不可用 */ }
+    }
+
+    // 記住開著時以手機裡的為準：別的頁面關掉記住或清空過，這頁的舊紀錄不能再寫回去
+    function syncSaved() {
+      if (!savedRemember || !savedKey) return;
+      try {
+        const text = localStorage.getItem(savedKey);
+        saved = parseSaved(text);
+        savedRemember = text !== null;
+      } catch { /* 讀不到就維持現狀，接著寫入會失敗並提示 */ }
+    }
+
+    // 存取出問題時的說明：上方狀態列（名片頁也看得到）與入口的說明都用這一句；空字串＝沒問題
+    function reportSaved(problem) {
+      if (problem || refreshStatus.textContent === savedProblem) refreshStatus.textContent = problem;
+      savedProblem = problem;
+    }
+
+    // 刪掉手機裡的紀錄，讀回確認真的沒了才回 true
+    function removeSaved() {
+      try {
+        localStorage.removeItem(savedKey);
+        return localStorage.getItem(savedKey) === null;
+      } catch {
+        return false;
+      }
+    }
+
+    // 「在這支手機記住」開著才寫；寫不進去就刪掉舊的並關掉開關。刪不掉則開關留著，照實說
+    function writeSaved() {
+      if (!savedRemember || !savedKey) return;
+      try {
+        localStorage.setItem(savedKey, JSON.stringify({ favorites: saved.favorites, recent: saved.recent }));
+        reportSaved('');
+      } catch {
+        savedRemember = !removeSaved();
+        reportSaved(savedRemember ? '這支手機存不進去，先前記住的紀錄也刪不掉，請稍後再試。' : '這支手機存不進去，我的最愛與最近看過改成只記這次。');
+      }
+    }
+
+    function updateSaved(name, change) {
+      syncSaved();
+      saved = { ...saved, [name]: change(saved[name]) };
+      writeSaved();
+    }
+
+    // 開關實際狀態看 savedRemember，出問題的說明看 savedProblem
+    function setRemember(on) {
+      if (on) {
+        savedRemember = Boolean(savedKey);
+        // 別的頁面可能已經存過：合併去重再寫，不蓋掉
+        let stored = { favorites: [], recent: [] };
+        try { if (savedKey) stored = parseSaved(localStorage.getItem(savedKey)); } catch { /* 讀不到就只寫這頁的 */ }
+        saved = {
+          favorites: [...new Set([...saved.favorites, ...stored.favorites])],
+          recent: [...new Set([...saved.recent, ...stored.recent])].slice(0, 10)
+        };
+        writeSaved();
+      } else {
+        savedRemember = !removeSaved();
+        reportSaved(savedRemember ? '沒辦法確認手機裡的紀錄已刪除，請再試一次。' : '');
+      }
+    }
+
     function renderFind() {
       const heading = el('div', 'page-title');
       heading.append(
@@ -887,26 +1162,106 @@
         app.focus({ preventScroll: true });
       }
 
+      // 兩個入口跟關鍵字、分類、分組互斥：進入口先清條件，改任何條件就離開入口
+      function openSaved(view) {
+        savedView = view;
+        ({ query, category, groupFilter } = clearFilters({ query, category, groupFilter }, 'all'));
+        renderMenu();
+        syncControls();
+        updateResults();
+      }
+
+      function closeSaved() {
+        openSaved('');
+        app.focus({ preventScroll: true });
+      }
+
+      function leaveSaved() {
+        if (!savedView) return;
+        savedView = '';
+        syncControls();
+      }
+
+      // 「在這支手機記住」開關＋清空（按兩次才清，只清目前這個入口）
+      function savedToolbar() {
+        const rememberHint = () => savedProblem ? savedProblem : savedRemember
+          ? '已記在這支手機，只存會員編號。關掉就會刪除。'
+          : savedKey ? '現在只記在這次開啟期間，關掉通訊錄就沒了。' : '目前的登入方式無法記在手機，關掉通訊錄就沒了。';
+        const hint = el('p', 'saved-hint', rememberHint());
+        hint.setAttribute('role', 'status');
+        const remember = el('input');
+        remember.type = 'checkbox';
+        remember.checked = savedRemember;
+        remember.disabled = !savedKey;
+        remember.addEventListener('change', () => {
+          const count = saved[savedView].length;
+          setRemember(remember.checked);
+          if (saved[savedView].length !== count) {
+            updateResults();
+            app.focus({ preventScroll: true });
+            return;
+          }
+          remember.checked = savedRemember;
+          hint.textContent = rememberHint();
+        });
+        const label = el('label', 'remember-label');
+        label.append(remember, el('span', '', '在這支手機記住'));
+        const row = el('div', 'saved-tools-row');
+        row.append(label);
+        if (saved[savedView].length) {
+          let armed = false;
+          const clear = button('clear-group', '清空', () => {
+            if (!armed) {
+              armed = true;
+              clear.textContent = '再按一次清空';
+              return;
+            }
+            updateSaved(savedView, () => []);
+            updateResults();
+            app.focus({ preventScroll: true });
+          });
+          row.append(clear);
+        }
+        const box = el('div', 'card saved-tools');
+        box.append(row, hint);
+        return box;
+      }
+
+      function updateSavedResults() {
+        syncSaved();
+        const title = savedView === 'favorites' ? '我的最愛' : '最近看過';
+        const cards = savedIndexes(saved[savedView], members).map(index => memberCard(members[index], index));
+        const label = el('span', '', title + ' · ');
+        label.append(el('strong', '', cards.length), document.createTextNode(' 張名片'));
+        summary.replaceChildren(label, button('clear-group', '✕ 看全部', closeSaved));
+        activeBox.replaceChildren();
+        savedBox.replaceChildren(savedToolbar());
+        list.replaceChildren(...(cards.length ? cards
+          : [emptyState(savedEmptyText(savedView, saved[savedView].length), savedView === 'favorites' ? 'star' : 'clock')]));
+      }
+
       // 條件變了之後，輸入框、分組下拉、分類鈕一起跟上
       function syncControls() {
         const input = panel.querySelector('input');
         if (input.value !== query) input.value = query;
         groupSelect.value = groupFilter;
         for (const chip of filters.children) {
-          const active = chip.dataset.category === category;
+          const active = !savedView && chip.dataset.category === category;
           chip.classList.toggle('active', active);
           chip.setAttribute('aria-pressed', String(active));
         }
+        for (const entry of savedEntries.children) entry.setAttribute('aria-pressed', String(entry.dataset.view === savedView));
       }
 
       function updateResults() {
-        const keyword = query.trim().toLowerCase();
+        if (savedView) { updateSavedResults(); return; }
+        savedBox.replaceChildren();
+        const keyword = normalizeSearch(query);
         const cards = [];
         members.forEach((member, index) => {
           if (groupFilter && member.groupNo !== groupFilter) return;
           if (category && member.category !== category) return;
-          if (keyword && ![member.products, member.company, member.name, member.title, member.companyTitle]
-            .some(value => value.toLowerCase().includes(keyword))) return;
+          if (!matchesKeyword(member, keyword, normalizeSearch, stripCompanySuffix)) return;
           cards.push(memberCard(member, index));
         });
         const group = groupFilter && groupByNo(groupFilter);
@@ -933,11 +1288,21 @@
 
       function updateQuery(value) {
         query = value;
+        leaveSaved();
         updateResults();
       }
 
       const panel = el('div', 'search-panel');
       panel.append(searchForm(query, updateQuery, updateQuery), el('p', 'search-help', '搜尋姓名、公司、職稱或產品。'));
+      const savedBox = el('div');
+      const savedEntries = el('div', 'saved-entries');
+      for (const [view, text, glyph] of [['favorites', '我的最愛', 'star'], ['recent', '最近看過', 'clock']]) {
+        const entry = button('saved-entry', text, () => savedView === view ? closeSaved() : openSaved(view));
+        entry.dataset.view = view;
+        entry.prepend(icon(glyph));
+        savedEntries.append(entry);
+      }
+      panel.append(savedEntries);
       if (groups.length) {
         for (const [value, text] of [['', '全部分組'], ...groups.map(group => [String(group.no), group.name])]) {
           const option = el('option', '', text);
@@ -946,6 +1311,7 @@
         }
         groupSelect.addEventListener('change', () => {
           groupFilter = groupSelect.value;
+          leaveSaved();
           renderMenu();
           updateResults();
         });
@@ -955,6 +1321,7 @@
         for (const label of ['', ...categories]) {
           const chip = button('filter-chip', label || '全部', () => {
             category = label;
+            savedView = '';
             syncControls();
             updateResults();
           });
@@ -967,7 +1334,7 @@
       results.append(list);
       app.replaceChildren(heading, panel);
       if (categories.length) app.append(filters);
-      app.append(activeBox, summary, results);
+      app.append(savedBox, activeBox, summary, results);
       syncControls();
       const active = filters.querySelector('.active');
       if (active) filters.scrollLeft = active.offsetLeft - filters.offsetLeft - 20;
@@ -1027,6 +1394,25 @@
       return dials.length === 2 ? dials : [dials[0]];
     }
 
+    // 17 名片右上角的星號
+    function starToggle(id) {
+      const star = button('star-toggle', '', () => {
+        // 照畫面上看到的星號決定要加還是要拿掉，別的頁面剛改過也不會做反
+        const wanted = star.getAttribute('aria-pressed') !== 'true';
+        updateSaved('favorites', ids => ids.includes(id) === wanted ? ids : toggleFavorite(ids, id));
+        sync();
+      });
+      star.append(icon('star'));
+      star.setAttribute('aria-label', '我的最愛');
+      const sync = () => {
+        const on = saved.favorites.includes(id);
+        star.setAttribute('aria-pressed', String(on));
+        star.title = on ? '已收藏，再點取消' : '加入我的最愛';
+      };
+      sync();
+      return star;
+    }
+
     function renderMember(member, index, from) {
       const profile = el('section', 'member-profile');
       const back = button('back-link', from === 'home' ? '回首頁' : from === 'officers' ? '回幹部聯絡資訊' : from === 'presidents' ? '回歷屆會長' : '回會員列表', () => history.back());
@@ -1038,7 +1424,9 @@
       if (member.company) name.append(el('p', 'profile-person', [member.companyTitle, member.name].filter(Boolean).join(' ')));
       if (memberNo(member)) name.append(el('p', 'member-no', memberNo(member)));
       identity.append(avatar(member, index, true), name);
-      profile.append(back, el('div', 'eyebrow', '會員電子名片'), identity);
+      profile.append(back);
+      if (member.id) profile.append(starToggle(member.id));
+      profile.append(el('div', 'eyebrow', '會員電子名片'), identity);
 
       // 02 聯絡按鈕上移：先建 actions，插到姓名正下方（大圖與分組之前）
       const contacts = el('section', 'card detail-card');
@@ -1138,7 +1526,8 @@
       }
       const officerProfileTags = memberOfficerTags(member);
       if (officerProfileTags) profile.append(officerProfileTags);
-      const tags = productTags(member.products);
+      const tags = productTags(member.products, product => openSearch(product));
+      if (tags.childElementCount) profile.append(el('p', 'product-hint', '點產品，找其他做這項的廠商'));
       if (member.category) tags.append(el('span', 'tag', member.category));
       if (tags.childElementCount) profile.append(tags);
 
@@ -1161,9 +1550,12 @@
     }
 
     function renderPage(state, focus = false) {
-      const { view, memberIndex, memberId, from } = state || {};
+      const { view, memberIndex, memberId, from, noticeId } = state || {};
+      const notice = view === 'notice' ? validNotice(noticeId) : null;
+      // 23 那則公告過期或不見了：這一筆紀錄直接換成首頁，不換成別則，按返回也不會掉回來
+      if (view === 'notice' && !notice) history.replaceState({ view: 'home' }, '');
       const index = memberId ? members.findIndex(member => member.id === memberId) : memberIndex;
-      currentView = ['find', 'events', 'more', 'presidents', 'charter', 'activities', 'officers'].includes(view) || (view === 'detail' && members[index]) ? view : 'home';
+      currentView = ['find', 'events', 'more', 'presidents', 'charter', 'activities', 'officers'].includes(view) || (view === 'detail' && members[index]) || notice ? view : 'home';
       if (currentView !== 'detail') updateWatermark(false);
       if (currentView === 'detail') renderMember(members[index], index, from);
       else if (currentView === 'find') {
@@ -1186,6 +1578,7 @@
           }
         }
       }
+      else if (currentView === 'notice') renderNotice(notice);
       else if (currentView === 'events') renderEvents();
       else if (currentView === 'more') renderMore();
       else if (currentView === 'presidents') renderPresidents();
@@ -1196,7 +1589,7 @@
       updateWatermark(currentView === 'detail');
 
       const tabView = currentView === 'detail' ? from : currentView;
-      const activeTab = ['presidents', 'charter', 'activities', 'officers'].includes(tabView) ? 'more' : tabView;
+      const activeTab = ['presidents', 'charter', 'activities', 'officers'].includes(tabView) ? 'more' : tabView === 'notice' ? 'home' : tabView;
       for (const tab of bottomNav.children) {
         const active = tab.dataset.view === activeTab;
         tab.classList.toggle('active', active);
@@ -1282,6 +1675,10 @@
         // 2026-12-09 個資補強 B：開名片時靜默送瀏覽紀錄，不等回應、失敗不影響前台。
         directoryRequest({ action: 'view.log', id_token: currentIdToken, memberId: members[memberIndex].id }).catch(() => {});
       }
+      if (view === 'detail' && state.memberId) {
+        // 17 最近看過：只在自己這邊記會員編號，不送後端
+        updateSaved('recent', ids => addRecent(ids, state.memberId));
+      }
       if (view !== currentView) history.pushState(state, '');
       renderPage(state, true);
     }
@@ -1290,6 +1687,7 @@
       query = value;
       category = label;
       groupFilter = '';
+      savedView = '';
       _restoreScrollOnNextFind = false; // 04 新搜尋不還原舊位置
       navigate('find');
     }
@@ -1307,7 +1705,9 @@
             officerRoles: Array.isArray(list[index].officerRoles) ? list[index].officerRoles.map(String) : []
           })))(
           data.members.filter(member => member && member.status !== '停用')),
-        events: normalize(Array.isArray(data.events) ? data.events : [], EVENT_FIELDS),
+        // 整理後不留狀態欄，沒上架的公告要在這裡先擋掉
+        events: normalize((Array.isArray(data.events) ? data.events : [])
+          .filter(event => !isNotice(event) || isListed(event)), EVENT_FIELDS),
         groups: (Array.isArray(data.groups) ? data.groups : []).filter(group => /^[1-9]$/.test(String(group?.no)))
           .map(group => ({ no: String(group.no), name: String(group.name ?? '').trim() || '第' + group.no + '組',
             leaderName: String(group.leaderName ?? '').trim(), count: Number(group.count) || 0 })),
@@ -1366,7 +1766,14 @@
       renderMenu();
       categories = [...new Set(members.map(member => member.category).filter(Boolean))];
       if (!categories.includes(category)) category = '';
-      if (!currentDirectory) history.replaceState({ view: 'home' }, '');
+      if (!currentDirectory) {
+        history.replaceState({ view: 'home' }, '');
+        if (initialSearch) {
+          query = initialSearch;
+          initialSearch = '';
+          history.pushState({ view: 'find' }, ''); // 首頁墊在下面，按返回回得到
+        }
+      }
       currentDirectory = serialized;
       previewLabel.hidden = access.payload.action !== 'admin.directory';
       renderPage(history.state);
@@ -1391,6 +1798,7 @@
       categories = [];
       category = '';
       query = '';
+      savedView = '';
       setMenu(false);
       menuButton.hidden = true;
       bottomNav.hidden = true;
@@ -1469,8 +1877,8 @@
 
     function retryLineLogin(sdk) {
       try {
-        if (sessionStorage.getItem('relogin')) return;
-        sessionStorage.setItem('relogin', '1');
+        if (sessionStorage.getItem('steel-directory-test-relogin')) return;
+        sessionStorage.setItem('steel-directory-test-relogin', '1');
         sdk.logout();
         sdk.login({ redirectUri: location.href });
       } catch { /* 無法保留重登旗標時，停在提示畫面 */ }
@@ -1478,6 +1886,7 @@
 
     async function loadDirectory(access, sdk) {
       activeAccess = access;
+      loadSaved(access.owner);
       if (access.expiresAt) {
         accessTimer = setTimeout(() => {
           if (activeAccess === access) exitAdminPreview(sdk);
@@ -1498,11 +1907,11 @@
           hideDirectory();
           showNotice('你不在群組內，無法查看', '只有本會 LINE 群組的成員可以開啟通訊錄');
           if (data.reason === 'invalid_token' && sdk) retryLineLogin(sdk);
-          else { try { sessionStorage.removeItem('relogin'); } catch { /* 儲存空間可能不可用 */ } }
+          else { try { sessionStorage.removeItem('steel-directory-test-relogin'); } catch { /* 儲存空間可能不可用 */ } }
           return;
         }
         if (!data?.ok || !Array.isArray(data.members)) throw new Error('通訊錄載入失敗');
-        try { sessionStorage.removeItem('relogin'); } catch { /* 儲存空間可能不可用 */ }
+        try { sessionStorage.removeItem('steel-directory-test-relogin'); } catch { /* 儲存空間可能不可用 */ }
         const latest = normalizeDirectory(data);
         saveCache(access, latest);
         renderDirectory(latest, access);
@@ -1581,7 +1990,7 @@
           return;
         }
         currentIdToken = idToken;
-        await loadDirectory({ key, payload: { action: 'directory', id_token: idToken } }, sdk);
+        await loadDirectory({ key, owner: userHash, payload: { action: 'directory', id_token: idToken } }, sdk);
         return;
       }
       if (sdk?.isInClient()) {
@@ -1608,6 +2017,12 @@
     brandHome.addEventListener('click', () => navigate('home'));
     window.addEventListener('popstate', event => {
       if (currentDirectory) renderPage(event.state, true);
+    });
+    // 23 從背景切回來可能已經跨日：首頁只更新公告那一塊，公告全文過期了才退回首頁
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || !currentDirectory) return;
+      if (currentView === 'home') updateHomeNotice();
+      else if (currentView === 'notice' && !validNotice(history.state?.noticeId)) renderPage(history.state, true);
     });
     window.addEventListener('pageshow', event => {
       if (!event.persisted) return;
