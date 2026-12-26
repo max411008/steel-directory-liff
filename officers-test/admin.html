@@ -151,6 +151,27 @@
     .admin-dialog h2{font-size:18px;line-height:1.5}
     .admin-dialog p{margin-top:10px;font-size:15px;line-height:1.7}
     .admin-dialog .admin-toolbar{margin:18px 0 0}
+    /* 電腦寬版：每條都限定「畫面上沒有登入框」；瀏覽器不支援 :has 時整段一起退回窄版。 */
+    @media(min-width:1024px){
+      .shell:not(:has(.login)){max-width:1200px}
+      .shell:not(:has(.login)) .admin-toolbar .btn{flex:0 0 auto;padding-inline:18px}
+      .shell:not(:has(.login)) .admin-panel fieldset:not(:has(.date-pick)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:start}
+      .shell:not(:has(.login)) .admin-panel fieldset>*{min-width:0}
+      .shell:not(:has(.login)) .admin-panel fieldset>:is(.admin-toolbar,:has(textarea)){grid-column:1/-1}
+      .shell:not(:has(.login)) .group-row{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.3fr) auto;align-items:center}
+      .shell:not(:has(.login)) .group-row>*{min-width:0}
+      .shell:not(:has(.login)) .group-row-head{flex-wrap:wrap;column-gap:8px}
+      .shell:not(:has(.login)) .officer-role>.officer-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,2fr) auto;column-gap:12px;align-items:start}
+      .shell:not(:has(.login)) .officer-role>.officer-row>*{min-width:0}
+      .shell:not(:has(.login)) .officer-role>.officer-row>.officer-person-head{grid-area:1/4;margin-top:29px}
+      .shell:not(:has(.login)) .officer-role>.officer-row>.member-filter{grid-area:1/1;margin-top:27px}
+      .shell:not(:has(.login)) .officer-role>.officer-row>label{grid-area:1/2}
+      .shell:not(:has(.login)) .officer-role>.officer-row>:is(.non-member-fields,.member-phone-fields){grid-area:1/3}
+      .shell:not(:has(.login)) .officer-role>.officer-row>.non-member-fields.visible{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:12px}
+      .shell:not(:has(.login)) .officer-groups-manage>.officer-row{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.6fr);column-gap:12px;align-items:center}
+      .shell:not(:has(.login)) .officer-groups-manage>.officer-row>*{min-width:0}
+      .shell:not(:has(.login)) .officer-groups-manage>.officer-row>.officer-leader-error{grid-column:1/-1}
+    }
   </style>
 </head>
 <body>
@@ -318,6 +339,69 @@
     // 組長候選：與後端 planLeaders 同一條規則（屬該組、未停用），選得到的人後端才會收。
     function leaderCandidates(members, groupNo) {
       return members.filter(member => member.id && String(member.groupNo) === String(groupNo) && member.status !== '停用');
+    }
+
+    // 打字找人的比對：姓名、公司、手機、市話照原字串比（不分大小寫、去頭尾空白）；
+    // 關鍵字只有數字與空白、減號、括號且至少 3 碼時，電話另外去掉符號再比一次。
+    function memberMatchesKeyword(member, keyword) {
+      const text = String(keyword ?? '').trim().toLowerCase();
+      if (!text) return true;
+      const phones = [member?.mobile, member?.phone].map(value => String(value ?? ''));
+      if ([member?.name, member?.company, ...phones].some(value => String(value ?? '').toLowerCase().includes(text))) return true;
+      const digits = text.replace(/\D/g, '');
+      return digits.length >= 3 && /^[\d\s()（）-]+$/.test(text) &&
+        phones.some(value => value.replace(/\D/g, '').includes(digits));
+    }
+
+    // 下拉該留哪些選項：未指派（空值）與已選中的人一定留；matched 只算真正符合的人數。
+    function filterMemberOptions(options, keyword, selectedValue) {
+      const seen = new Set();
+      const kept = [];
+      let matched = 0;
+      for (const option of options) {
+        const value = String(option.value ?? '');
+        if (seen.has(value)) continue;
+        seen.add(value);
+        const hit = value !== '' && memberMatchesKeyword(option.member, keyword);
+        if (hit) matched++;
+        if (hit || value === '' || value === String(selectedValue ?? '')) kept.push(option);
+      }
+      return { options: kept, matched };
+    }
+
+    // 選人下拉旁的打字框（幹部各列、組長設定、分組管理共用）。下拉的選項與選值要先備妥再呼叫；
+    // 只重畫這個下拉的選項，不改選值、不觸發 change，也不算修改。
+    function memberFilterInput(select, label) {
+      const people = new Map(adminMembers.map(member => [String(member.id), member]));
+      const options = [...select.options].map(option => ({
+        value: option.value, label: option.textContent, member: people.get(option.value) || { name: option.textContent }
+      }));
+      const input = el('input', 'member-filter');
+      input.type = 'search';
+      input.autocomplete = 'off';
+      input.placeholder = '打字找人：姓名、公司、電話';
+      input.setAttribute('aria-label', label + ' 打字找人（姓名、公司或電話）');
+      input.addEventListener('input', () => {
+        const value = select.value;
+        const valueLabel = [...select.options].find(option => option.value === value)?.textContent || value;
+        const result = filterMemberOptions(options, input.value, value);
+        select.replaceChildren(...result.options.map(option => new Option(option.label, option.value)));
+        if (!result.matched && input.value.trim()) {
+          const none = new Option('找不到符合的人', '');
+          none.disabled = true;
+          select.append(none);
+        }
+        select.value = value;
+        if (select.value !== value) {
+          select.append(new Option(valueLabel, value));
+          select.value = value;
+        }
+      });
+      // 打字框在表單裡，按 Enter 會直接存檔，要擋；輸入法選字的 Enter 放行。
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) event.preventDefault();
+      });
+      return input;
     }
 
     // 後端拒絕時回了組號就寫明是哪一組；沒有組號的錯誤維持原文。
@@ -736,7 +820,7 @@
         leader.value = group.leaderId || '';
         const save = el('button', 'btn light', '儲存第' + group.no + '組');
         save.type = 'submit';
-        row.append(head, name, leader, save);
+        row.append(head, name, memberFilterInput(leader, '第' + group.no + '組組長'), leader, save);
         row.addEventListener('submit', async event => {
           event.preventDefault();
           save.disabled = true;
@@ -1514,7 +1598,7 @@
             removePhotoWrap.append(removePhotoBtn);
             nonMemberFields.append(removePhotoWrap);
           }
-          row.append(memberLabel, nonMemberFields, memberPhoneFields);
+          row.append(memberFilterInput(memberSel, role.name + ' 會員'), memberLabel, nonMemberFields, memberPhoneFields);
           roleBox.append(row);
           const entry = { role, memberSel, nameInput, companyInput, phoneInput, memberPhoneInput, keptPhotoId, get photoRemoved() { return photoRemoved; } };
           officerRows.push(entry);
@@ -1565,7 +1649,7 @@
               }
             };
             leaderSel.addEventListener('change', () => markError(''));
-            row.append(head, leaderSel, leaderError);
+            row.append(head, memberFilterInput(leaderSel, (group.name || '第' + group.no + '組') + ' 組長'), leaderSel, leaderError);
             groupsSection.append(row);
             groupSelects.push({ no: group.no, leaderSel, markError });
           }
@@ -1592,7 +1676,9 @@
         toolbar2.append(saveBtn);
         form.append(formStatus, toolbar2);
 
-        const armIfNotTermSelect = e => { if (e.target !== termSelect) armOfficerUnload(); };
+        const armIfNotTermSelect = e => {
+          if (e.target !== termSelect && !e.target.classList.contains('member-filter')) armOfficerUnload();
+        };
         form.addEventListener('input', armIfNotTermSelect);
         form.addEventListener('change', armIfNotTermSelect);
 
