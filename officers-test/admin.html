@@ -79,6 +79,9 @@
     .group-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
     .group-bar select{min-height:46px;border:1px solid #ccd7df;border-radius:9px;padding:6px 10px;background:white;color:var(--navy);font-size:15px;max-width:100%}
     .group-bar .btn{white-space:nowrap}
+    .filter-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+    .filter-bar select{flex:1 1 140px;min-width:0;max-width:100%;min-height:46px;border:1px solid #ccd7df;border-radius:9px;padding:6px 10px;background:white;color:var(--navy);font-size:15px}
+    .filter-bar .btn{white-space:nowrap}
     .admin-check{width:24px;height:24px;margin:0}
     .admin-table td.check-cell,.admin-table th.check-cell{width:44px;text-align:center}
     .group-chip{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:5px;background:#e8f0f7;color:#203e58;font-size:12px}
@@ -158,6 +161,7 @@
       .shell:not(:has(.login)) .admin-panel fieldset:not(:has(.date-pick)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:start}
       .shell:not(:has(.login)) .admin-panel fieldset>*{min-width:0}
       .shell:not(:has(.login)) .admin-panel fieldset>:is(.admin-toolbar,:has(textarea)){grid-column:1/-1}
+      .shell:not(:has(.login)) .filter-bar select{flex:0 1 260px}
       .shell:not(:has(.login)) .group-row{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.3fr) auto;align-items:center}
       .shell:not(:has(.login)) .group-row>*{min-width:0}
       .shell:not(:has(.login)) .group-row-head{flex-wrap:wrap;column-gap:8px}
@@ -402,6 +406,24 @@
         if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) event.preventDefault();
       });
       return input;
+    }
+
+    // 原本有人的列（停用會員、或會員清單沒有他）補一個選項，值保留原會員編號，不讓下拉變空。
+    function ensureMemberOption(select, id, name, company, inactive) {
+      if (!id || [...select.options].some(option => option.value === id)) return;
+      const member = adminMembers.find(m => m.id === id);
+      const label = member
+        ? member.name + (member.company ? '・' + member.company : '') + (member.status === '啟用' ? '' : '（已停用）')
+        : (name || id) + (company ? '・' + company : '') + (inactive ? '（已停用）' : '');
+      select.append(new Option(label, id));
+    }
+
+    // 組長要送出的值；回 undefined＝這組不送，後端就不動原本的組長。
+    // 後端把停用的組長回成空白、也拒收停用會員的編號，所以沒動過的空白與補上去的停用者都不能送。
+    function leaderToSend(select, candidates, touched) {
+      const value = select.value;
+      if (value) return candidates.some(member => String(member.id) === value) ? value : undefined;
+      return touched ? '' : undefined;
     }
 
     // 後端拒絕時回了組號就寫明是哪一組；沒有組號的錯誤維持原文。
@@ -812,12 +834,12 @@
         const leader = el('select');
         leader.setAttribute('aria-label', '第' + group.no + '組組長');
         leader.append(new Option('尚未指派組長', ''));
-        for (const member of adminMembers) {
-          if (member.groupNo === String(group.no) && member.status !== '停用' && member.id) {
-            leader.append(new Option(member.name + '（' + member.id + '）', member.id));
-          }
-        }
+        const candidates = leaderCandidates(adminMembers, group.no);
+        for (const member of candidates) leader.append(new Option(member.name + '（' + member.id + '）', member.id));
+        ensureMemberOption(leader, group.leaderId, group.leaderName, '', false);
         leader.value = group.leaderId || '';
+        let leaderTouched = false;
+        leader.addEventListener('change', () => { leaderTouched = true; });
         const save = el('button', 'btn light', '儲存第' + group.no + '組');
         save.type = 'submit';
         row.append(head, name, memberFilterInput(leader, '第' + group.no + '組組長'), leader, save);
@@ -825,7 +847,7 @@
           event.preventDefault();
           save.disabled = true;
           try {
-            const data = await adminRequest('admin.groups.update', { no: group.no, name: name.value.trim(), leaderId: leader.value });
+            const data = await adminRequest('admin.groups.update', { no: group.no, name: name.value.trim(), leaderId: leaderToSend(leader, candidates, leaderTouched) });
             if (!data.ok) return adminMessage(status, adminError(data.reason), true);
             await refreshAfterAdminWrite(save, status, '已更新第' + group.no + '組。');
           } catch {
@@ -1432,16 +1454,6 @@
         return true;
       };
 
-      // 原本有人的列（停用會員、或會員清單沒有他）補一個選項，值保留原會員編號，不讓下拉變空。
-      function ensureMemberOption(select, id, name, company, inactive) {
-        if (!id || [...select.options].some(option => option.value === id)) return;
-        const member = adminMembers.find(m => m.id === id);
-        const label = member
-          ? member.name + (member.company ? '・' + member.company : '') + (member.status === '啟用' ? '' : '（已停用）')
-          : (name || id) + (company ? '・' + company : '') + (inactive ? '（已停用）' : '');
-        select.append(new Option(label, id));
-      }
-
       function renderOfficerForm() {
         // 清掉舊的表單（保留 status/retry）
         while (section.children.length > 2) section.removeChild(section.lastChild);
@@ -1529,6 +1541,7 @@
             row.remove();
             // 職位被移空時保留一列未指派。
             if (!officerRows.some(item => item.role === role)) addOfficerRow(role, roleBox);
+            armOfficerUnload();
           });
           removeBtn.setAttribute('aria-label', '移除這位' + role.name);
           rowHead.append(removeBtn);
@@ -1591,6 +1604,7 @@
             const removePhotoWrap = el('div', 'non-member-fields visible');
             const removePhotoBtn = button('btn light', '移除照片', () => {
               photoRemoved = true;
+              armOfficerUnload();
               removePhotoBtn.disabled = true;
               removePhotoBtn.textContent = '（照片將被移除）';
             });
@@ -1606,7 +1620,7 @@
         for (const role of roles) {
           const roleBox = el('div', 'officer-role');
           const roleHead = el('div', 'officer-row-head officer-role-head');
-          const addBtn = button('btn light officer-add', '＋加一位', () => addOfficerRow(role, roleBox));
+          const addBtn = button('btn light officer-add', '＋加一位', () => { addOfficerRow(role, roleBox); armOfficerUnload(); });
           addBtn.setAttribute('aria-label', role.name + ' 加一位');
           roleHead.append(el('span', '', role.name), addBtn);
           roleBox.append(roleHead);
@@ -1631,7 +1645,8 @@
             const leaderSel = el('select');
             leaderSel.setAttribute('aria-label', (group.name || '第' + group.no + '組') + ' 組長');
             leaderSel.append(new Option('尚未指派組長', ''));
-            for (const m of leaderCandidates(adminMembers, group.no)) {
+            const candidates = leaderCandidates(adminMembers, group.no);
+            for (const m of candidates) {
               leaderSel.append(new Option(m.name + '（' + m.id + '）', m.id));
             }
             ensureMemberOption(leaderSel, group.leaderId, group.leaderName, '', false);
@@ -1648,10 +1663,11 @@
                 leaderSel.removeAttribute('aria-describedby');
               }
             };
-            leaderSel.addEventListener('change', () => markError(''));
+            let leaderTouched = false;
+            leaderSel.addEventListener('change', () => { leaderTouched = true; markError(''); });
             row.append(head, memberFilterInput(leaderSel, (group.name || '第' + group.no + '組') + ' 組長'), leaderSel, leaderError);
             groupsSection.append(row);
-            groupSelects.push({ no: group.no, leaderSel, markError });
+            groupSelects.push({ no: group.no, leaderSel, markError, leaderId: () => leaderToSend(leaderSel, candidates, leaderTouched) });
           }
           form.append(groupsSection);
           form._groupSelects = groupSelects;
@@ -1699,7 +1715,7 @@
               return { roleId: role.id, memberId: '', displayName, company: companyInput.value.trim(), photoId, phone: phoneInput.value.trim() };
             }).filter(Boolean);
             const groups = form._groupSelects
-              ? form._groupSelects.map(({ no, leaderSel }) => ({ no, leaderId: leaderSel.value }))
+              ? form._groupSelects.map(({ no, leaderId }) => ({ no, leaderId: leaderId() })).filter(item => item.leaderId !== undefined)
               : undefined;
             const data = await adminRequest('admin.officers.save', {
               termNo: currentTermNo,
